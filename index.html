@@ -20,6 +20,7 @@
     <nav class="views">
       <button data-view="main" class="active">Main</button>
       <button data-view="graph">Grafik</button>
+      <button data-view="stat">Stochastik</button>
     </nav>
     <div class="menu" data-menu="edit"><button class="menubtn">Bearbeiten</button><div class="dropdown"></div></div>
     <div class="menu" data-menu="action"><button class="menubtn">Aktion</button><div class="dropdown"></div></div>
@@ -70,6 +71,17 @@
         <canvas id="g-canvas"></canvas>
         <div id="g-table" hidden></div>
       </div>
+    </div>
+  </div>
+
+  <div id="view-stat" class="view" hidden>
+    <div class="toolbar"></div>
+    <div class="g-body">
+      <aside class="g-side">
+        <div id="s-form"></div>
+        <div id="s-out"></div>
+      </aside>
+      <div class="g-main"><canvas id="s-canvas"></canvas></div>
     </div>
   </div>
 

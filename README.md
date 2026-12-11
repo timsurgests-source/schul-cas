@@ -18,6 +18,8 @@ Eingabe tippen (Bildschirmtasten oder ⌨︎ für die Systemtastatur) und **EXE*
 Die Bedienung lehnt sich an gängige CAS-Taschenrechner an: Menüs „Aktion“ (Vorlage einfügen) und „Interaktiv“ (Befehl auf die Eingabe anwenden, fehlende Angaben per Dialog), Werkzeugleiste mit ⇔ (exakt/dezimal), Statusleiste für die Modi, frühere Zeilen antippen zum Bearbeiten.
 Beispiele: `solve(x^2-4=0,x)`, `factor(x^2-5x+6)`, `diff(sin(x)*x,x)`, `integrate(x^2,x,0,1)`, `f(x):=x^3-3x`.
 Im Modul **Grafik**: Funktionen y1, y2 … zeichnen, Funktionsscharen mit Schiebereglern (Parameter werden automatisch erkannt), Wertetabelle, Zoomen/Verschieben, Analyse (Nullstellen, Extrem-, Wende-, Schnittpunkte, Integral).
+Im Modul **Stochastik**: Kennzahlen aus Listen (auch Erwartungswert/Varianz einer Verteilung), Binomialverteilung mit Histogramm, Normalverteilung mit Glockenkurve und Quantil, Simulation (Zufallszahlen, Bernoulli-Ketten), Konfidenzintervalle.
+
 In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad umschalten.
 
 ## Aufbau
@@ -25,6 +27,7 @@ In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad ums
 | Datei | Zweck |
 |---|---|
 | `index.html`, `app.js`, `style.css` | Oberfläche (Main-Anwendung mit Verlauf und Tastatur) |
+| `stat.js` | Stochastik-Modul |
 | `graph.js` | Grafik-Modul (Graphen, Schieberegler, Wertetabelle, Analyse) |
 | `giac/giac.js`, `giac/giac.wasm` | Rechenkern Giac/Xcas als WebAssembly (ca. 14 MB) |
 | `katex/` | Formeldarstellung (KaTeX, MIT-Lizenz) |

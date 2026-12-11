@@ -1,6 +1,7 @@
 // Schul-CAS – freier CAS-Rechner im Browser. GPL-3.0-or-later.
 import Giac from './giac/giac.js';
 import { initGraph, redrawGraph } from './graph.js';
+import { initStat, redrawStat } from './stat.js';
 
 const $ = (s) => document.querySelector(s);
 const historyEl = $('#history');
@@ -20,6 +21,7 @@ function onGiacReady() {
   input.disabled = false;
   input.focus();
   initGraph(caseval, askFields);
+  initStat();
 }
 if (Giac.calledRun) onGiacReady();
 else Giac.onRuntimeInitialized = onGiacReady;
@@ -147,13 +149,16 @@ function insert(text) {
   f.value = f.value.slice(0, start) + text + f.value.slice(end);
   f.focus();
   f.setSelectionRange(start + caret, start + caret);
+  changed(f);
 }
+const changed = (f) => { if (f !== input) f.dispatchEvent(new Event('input')); };
 
 function backspace() {
   const f = tgt();
   const s = f.selectionStart, e = f.selectionEnd;
   if (s !== e) { f.value = f.value.slice(0, s) + f.value.slice(e); f.setSelectionRange(s, s); }
   else if (s > 0) { f.value = f.value.slice(0, s - 1) + f.value.slice(s); f.setSelectionRange(s - 1, s - 1); }
+  changed(f);
 }
 
 function moveCursor(d) {
@@ -163,7 +168,7 @@ function moveCursor(d) {
   f.setSelectionRange(p, p);
 }
 
-function clearInput() { const f = tgt(); f.value = ''; if (f === input) stopEdit(); }
+function clearInput() { const f = tgt(); f.value = ''; if (f === input) stopEdit(); changed(f); }
 
 // EXE: in Main rechnen, sonst dem Feld Bescheid geben (z. B. Graph neu zeichnen)
 function exe() {
@@ -459,7 +464,7 @@ $('#btn-kbd').addEventListener('click', (e) => {
   const kb = $('#keyboard');
   kb.hidden = !kb.hidden;
   e.currentTarget.classList.toggle('active', !kb.hidden);
-  redrawGraph();
+  redrawGraph(); redrawStat();
 });
 
 // ---------- Module (Main, Grafik) ----------
@@ -469,6 +474,7 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
   document.body.dataset.view = b.dataset.view;
   closeMenus();
   if (b.dataset.view === 'graph') redrawGraph();
+  if (b.dataset.view === 'stat') redrawStat();
 }));
 
 // ---------- Modi (Statusleiste) ----------
