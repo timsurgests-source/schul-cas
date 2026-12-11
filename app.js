@@ -192,6 +192,15 @@ const COMMANDS = {
     { label: 'lim – Grenzwert', cmd: 'limit', args: [V, ['gegen', 'inf']] },
     { label: 'Σ – Summe', cmd: 'sum', args: [['Laufvariable', 'k'], ['von', '1'], ['bis', 'n']] },
     { label: 'Π – Produkt', cmd: 'product', args: [['Laufvariable', 'k'], ['von', '1'], ['bis', 'n']] },
+    { label: '∫ uneigentlich (bis ∞)', cmd: 'integrate', args: [V, ['untere Grenze', '0'], ['obere Grenze', 'inf']] },
+    { label: 'Fläche zwischen zwei Graphen', args: [['zweite Funktion g(x)', ''], ['von', ''], ['bis', '']],
+      build: (f, [g, a, b]) => `integrate(abs((${f})-(${g})),x,${a},${b})` },
+    { label: 'Rotationsvolumen um die x-Achse', args: [['von', ''], ['bis', '']],
+      build: (f, [a, b]) => `pi*integrate((${f})^2,x,${a},${b})` },
+    { label: 'Tangente an der Stelle', args: [['Stelle x₀', '']],
+      build: (f, [a]) => `simplify(subst(diff(${f},x),x=${a})*(x-(${a}))+subst(${f},x=${a}))` },
+    { label: 'Normale an der Stelle', args: [['Stelle x₀', '']],
+      build: (f, [a]) => `simplify(-1/subst(diff(${f},x),x=${a})*(x-(${a}))+subst(${f},x=${a}))` },
     { label: 'taylor – Taylorpolynom', cmd: 'taylor', args: [['Variable = Stelle', 'x=0'], ['Ordnung', '3']], tail: 'polynom' },
     { label: 'fMin – Minimalstelle', cmd: 'fMin', args: [V] },
     { label: 'fMax – Maximalstelle', cmd: 'fMax', args: [V] },
@@ -202,6 +211,7 @@ const COMMANDS = {
     { label: 'fsolve – numerisch lösen', cmd: 'fsolve', args: [V] },
     { label: 'csolve – komplex lösen', cmd: 'csolve', args: [V] },
     { label: 'LGS lösen (Liste von Gleichungen)', cmd: 'linsolve', args: [['Variablen', '[x,y]']] },
+    { label: 'Bedingung annehmen (z. B. a>0)', cmd: 'assume' },
   ],
   'Matrix / Vektor': [
     { label: 'det – Determinante', cmd: 'det' },
@@ -231,6 +241,7 @@ const COMMANDS = {
 };
 
 function buildCall(c, expr, values) {
+  if (c.build) return c.build(expr, values);
   let a = [expr, ...values];
   while (a.length > 1 && a[a.length - 1] === '' && c.args[a.length - 2]?.[2]) a.pop(); // optionale leere Angaben weglassen
   if (c.tail) a.push(c.tail);
@@ -240,6 +251,7 @@ function buildCall(c, expr, values) {
 
 // Aktion: Vorlage einfügen
 function actionInsert(c) {
+  if (c.build) return interactive(c); // zusammengesetzte Befehle direkt per Dialog
   const defs = (c.args || []).filter((x) => !x[2]).map((x) => x[1]).concat(c.tail ? [c.tail] : []);
   insert(c.wrap ? `${c.wrap}(${c.cmd}(|${defs.map((d) => ',' + d).join('')}))` : `${c.cmd}(|${defs.map((d) => ',' + d).join('')})`);
 }
@@ -361,7 +373,7 @@ document.querySelectorAll('.menu .menubtn').forEach((btn) => {
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
 
 // Werkzeugleiste: wie Interaktiv
-const findCmd = (name) => Object.values(COMMANDS).flat().find((c) => c.cmd === name);
+const findCmd = (name) => Object.values(COMMANDS).flat().find((c) => c.cmd === name && !c.build);
 document.querySelectorAll('.toolbar [data-tool]').forEach((b) => {
   b.addEventListener('pointerdown', (e) => e.preventDefault());
   b.onclick = () => interactive(findCmd(b.dataset.tool));
@@ -384,14 +396,14 @@ const PADS = {
     ['Π', 'product(|,k,1,n)'], ['n!', '!'], ['nCr', 'comb(|,)'], ['nPr', 'perm(|,)'], ['f(x)', 'f(x)'], ['f(x):=', 'f(x):='],
     ['g(x):=', 'g(x):='], ['[2×2]', '[[|,],[,]]'], ['[3×3]', '[[|,,],[,,],[,,]]'], ['Vektor', '[|,,]'], ['det', 'det(|)'], ['Inv', 'inv(|)'],
     ['solve', 'solve(|,x)'], ['factor', 'factor(|)'], ['expand', 'expand(|)'], ['simplify', 'simplify(|)'], ['approx', 'evalf(|)'], ['exact', 'exact(|)'],
-    ['ggT', 'gcd(|,)'], ['kgV', 'lcm(|,)'], ['mod', 'irem(|,)'], ['purge', 'purge(|)'], ['◀', () => moveCursor(-1), 'fn'], ['▶', () => moveCursor(1), 'fn'],
+    ['∫ₐ^∞', 'integrate(|,x,,inf)'], ['V_rot', 'pi*integrate((|)^2,x,,)'], ['assume', 'assume(|)'], ['purge', 'purge(|)'], ['◀', () => moveCursor(-1), 'fn'], ['▶', () => moveCursor(1), 'fn'],
   ],
   math3: [
     ['Binom=', 'binomial(|,k,p)'], ['Binom≤', 'binomial_cdf(|,p,k)'], ['Normal', 'evalf(normal_cdf(|,σ,a,b))'], ['mean', 'mean(|)'], ['median', 'median(|)'], ['σ', 'stddev(|)'],
     ['Primf.', 'ifactor(|)'], ['round', 'round(|,2)'], ['floor', 'floor(|)'], ['ceil', 'ceil(|)'], ['rand', 'rand(|)'], ['sign', 'sign(|)'],
     ['Nullst.', 'zeros(|,x)'], ['fMin', 'fMin(|,x)'], ['fMax', 'fMax(|,x)'], ['taylor', 'taylor(|,x=0,3,polynom)'], ['LGS', 'linsolve([|],[x,y])'], ['Kreuz', 'cross(|,)'],
     ['a', 'a'], ['b', 'b'], ['c', 'c'], ['k', 'k'], ['n', 'n'], ['p', 'p'],
-    ['"', '"'], ['_', '_'], [';', ';'], ['!=', '!='], ['◀', () => moveCursor(-1), 'fn'], ['▶', () => moveCursor(1), 'fn'],
+    ['ggT', 'gcd(|,)'], ['kgV', 'lcm(|,)'], ['mod', 'irem(|,)'], ['!=', '!='], ['◀', () => moveCursor(-1), 'fn'], ['▶', () => moveCursor(1), 'fn'],
   ],
   trig: [
     ['sin', 'sin(|)'], ['cos', 'cos(|)'], ['tan', 'tan(|)'], ['sin⁻¹', 'asin(|)'], ['cos⁻¹', 'acos(|)'], ['tan⁻¹', 'atan(|)'],
