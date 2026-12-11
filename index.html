@@ -22,6 +22,7 @@
       <button data-view="graph">Grafik</button>
       <button data-view="stat">Stochastik</button>
       <button data-view="geo">3D</button>
+      <button data-view="table">Tabelle</button>
     </nav>
     <div class="menu" data-menu="edit"><button class="menubtn">Bearbeiten</button><div class="dropdown"></div></div>
     <div class="menu" data-menu="action"><button class="menubtn">Aktion</button><div class="dropdown"></div></div>
@@ -100,6 +101,17 @@
     </div>
   </div>
 
+  <div id="view-table" class="view" hidden>
+    <div class="toolbar"></div>
+    <div class="t-bar"><span id="t-name">A1</span>
+      <input id="t-input" class="kbd" type="text" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Zahl, Text oder Formel wie =SUMME(A1:A10)">
+    </div>
+    <div class="t-body">
+      <div id="t-grid"></div>
+      <div id="t-chart" hidden><canvas id="t-canvas"></canvas></div>
+    </div>
+  </div>
+
   <footer class="statusbar">
     <button id="mode-algeb" class="smode" disabled>Algeb</button>
     <button id="mode-num" class="smode" title="Exakte oder dezimale Ausgabe">Standard</button>
@@ -155,6 +167,8 @@
       <li><code>x=2</code> ist eine Gleichung, gespeichert wird nur mit <code>:=</code></li>
       <li><code>ans()</code> – letztes Ergebnis</li>
     </ul>
+    <p><b>Tabelle:</b> Zelle antippen, oben Zahl oder Formel eingeben, EXE. Formeln beginnen mit =, z. B. <code>=A1^2</code>, <code>=SUMME(A1:A10)</code>,
+      <code>=MITTELWERT(…)</code>, <code>=STABW(…)</code>, <code>=ZUFALLSBEREICH(1;6)</code>, <code>=ZÄHLENWENN(B1:B100;6)</code>, <code>=WENN(A1>3;1;0)</code>.</p>
     <p class="small">Rechenkern: Giac/Xcas von Bernard Parisse (GPL-3). Dieses Programm ist freie Software unter der GPL-3
       und steht in keiner Verbindung zu einem Taschenrechnerhersteller. Alle Rechnungen laufen nur auf diesem Gerät.</p>
     <form method="dialog"><button>Schließen</button></form>

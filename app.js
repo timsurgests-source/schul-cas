@@ -3,6 +3,7 @@ import Giac from './giac/giac.js';
 import { initGraph, redrawGraph } from './graph.js';
 import { initStat, redrawStat } from './stat.js';
 import { initGeo, redrawGeo } from './geo.js';
+import { initTable, redrawTable } from './table.js';
 
 const $ = (s) => document.querySelector(s);
 const historyEl = $('#history');
@@ -24,6 +25,7 @@ function onGiacReady() {
   initGraph(caseval, askFields);
   initStat();
   initGeo(caseval);
+  initTable(askFields);
 }
 if (Giac.calledRun) onGiacReady();
 else Giac.onRuntimeInitialized = onGiacReady;
@@ -466,7 +468,7 @@ $('#btn-kbd').addEventListener('click', (e) => {
   const kb = $('#keyboard');
   kb.hidden = !kb.hidden;
   e.currentTarget.classList.toggle('active', !kb.hidden);
-  redrawGraph(); redrawStat(); redrawGeo();
+  redrawGraph(); redrawStat(); redrawGeo(); redrawTable();
 });
 
 // ---------- Module (Main, Grafik) ----------
@@ -478,6 +480,7 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
   if (b.dataset.view === 'graph') redrawGraph();
   if (b.dataset.view === 'stat') redrawStat();
   if (b.dataset.view === 'geo') redrawGeo();
+  if (b.dataset.view === 'table') redrawTable();
 }));
 
 // ---------- Modi (Statusleiste) ----------

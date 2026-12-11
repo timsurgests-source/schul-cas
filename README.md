@@ -22,6 +22,8 @@ Im Modul **Stochastik**: Kennzahlen aus Listen (auch Erwartungswert/Varianz eine
 
 Im Modul **3D**: Punkte, Vektoren, Geraden und Ebenen (Koordinaten-, Parameter-, Normalenform oder drei Punkte) eingeben, drehbar darstellen und Lagebeziehungen, Schnittpunkte/-geraden, Abstände, Winkel, Lotfußpunkte berechnen.
 
+Im Modul **Tabelle**: Tabellenkalkulation mit Formeln (`=SUMME(A1:A10)`, `=MITTELWERT`, `=STABW`, `=ZUFALLSBEREICH(1;6)`, `=ZÄHLENWENN`, `=WENN` …), Ausfüllen nach unten mit relativen/absoluten Bezügen, „Neu berechnen“ für Simulationen und Diagramme (Säulen, Punkte, Linie).
+
 In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad umschalten.
 
 ## Aufbau
@@ -29,6 +31,7 @@ In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad ums
 | Datei | Zweck |
 |---|---|
 | `index.html`, `app.js`, `style.css` | Oberfläche (Main-Anwendung mit Verlauf und Tastatur) |
+| `table.js` | Tabellenkalkulation |
 | `geo.js` | 3D-Geometrie |
 | `stat.js` | Stochastik-Modul |
 | `graph.js` | Grafik-Modul (Graphen, Schieberegler, Wertetabelle, Analyse) |

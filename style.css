@@ -182,3 +182,22 @@ body[data-view="geo"] [data-menu="action"], body[data-view="geo"] [data-menu="in
 #d-calc-out th { font-weight: 500; color: #445; }
 #d-calc-out td { font-family: ui-monospace, Menlo, monospace; text-align: right; }
 #d-calc-out td.d-verdict { font-family: inherit; text-align: left; font-weight: 700; color: var(--blue); }
+
+/* Tabelle */
+body[data-view="table"] [data-menu="action"], body[data-view="table"] [data-menu="interactive"] { display: none; }
+.t-bar { display: flex; align-items: center; gap: .4rem; padding: .3rem .4rem; background: #fff; border-bottom: 1px solid #dde3ec; }
+#t-name { font-family: ui-monospace, Menlo, monospace; font-weight: 700; width: 3rem; text-align: center; background: #eef2f7; border-radius: 5px; padding: .35rem 0; }
+#t-input { flex: 1; font-size: 1.05rem; padding: .4rem .5rem; border: 2px solid var(--blue); border-radius: 7px; font-family: ui-monospace, Menlo, monospace; -webkit-user-select: text; user-select: text; }
+.t-body { flex: 1; display: flex; min-height: 0; }
+#t-grid { flex: 3; overflow: auto; background: #fff; }
+#t-grid table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .92rem; }
+#t-grid th { background: #eef2f7; color: #556; font-weight: 600; position: sticky; top: 0; z-index: 1; padding: .25rem; min-width: 2.2rem; border: 1px solid #dde3ec; }
+#t-grid tbody th { position: sticky; left: 0; top: auto; }
+#t-grid td { border: 1px solid #e6eaf0; min-width: 5.5rem; max-width: 9rem; height: 1.9rem; padding: 0 .35rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: cell; }
+#t-grid td.num { text-align: right; }
+#t-grid td.err { color: #b00020; }
+#t-grid td.sel { outline: 2px solid var(--blue); outline-offset: -2px; background: #eaf1fb; }
+#t-chart { flex: 2; position: relative; border-left: 1px solid #dde3ec; min-width: 0; }
+#t-chart[hidden] { display: none; }
+#t-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (max-width: 800px) { .t-body { flex-direction: column; } #t-chart { flex: 1; min-height: 12rem; border-left: 0; border-top: 1px solid #dde3ec; } }
