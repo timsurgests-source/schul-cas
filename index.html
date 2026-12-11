@@ -23,6 +23,7 @@
       <button data-view="stat">Stochastik</button>
       <button data-view="geo">3D</button>
       <button data-view="table">Tabelle</button>
+      <button data-view="task">Aufgaben</button>
     </nav>
     <div class="menu" data-menu="edit"><button class="menubtn">Bearbeiten</button><div class="dropdown"></div></div>
     <div class="menu" data-menu="action"><button class="menubtn">Aktion</button><div class="dropdown"></div></div>
@@ -32,6 +33,7 @@
   </header>
 
   <div id="view-main" class="view">
+  <section id="task-panel" hidden></section>
   <div class="toolbar">
     <button id="tb-convert" title="Letztes Ergebnis zwischen exakt und dezimal umwandeln">⇔</button>
     <button data-tool="simplify" title="Vereinfachen">Vereinf</button>
@@ -112,6 +114,11 @@
     </div>
   </div>
 
+  <div id="view-task" class="view" hidden>
+    <div class="toolbar"></div>
+    <div id="ta-main"></div>
+  </div>
+
   <footer class="statusbar">
     <button id="mode-algeb" class="smode" disabled>Algeb</button>
     <button id="mode-num" class="smode" title="Exakte oder dezimale Ausgabe">Standard</button>
@@ -122,6 +129,7 @@
   <section id="keyboard" class="keyboard">
     <div class="left">
       <nav class="tabs">
+        <button data-tab="num" class="numtab">123</button>
         <button data-tab="math1" class="active">Math1</button>
         <button data-tab="math2">Math2</button>
         <button data-tab="math3">Math3</button>
@@ -149,6 +157,11 @@
     </form>
   </dialog>
 
+  <dialog id="task-dialog">
+    <div class="td-body"></div>
+    <form method="dialog" class="dlg-buttons"><button class="primary">Schließen</button></form>
+  </dialog>
+
   <dialog id="help">
     <h2>Kurzhilfe</h2>
     <p>Eingabe tippen und <b>EXE</b> drücken. Ein Tipp auf eine frühere Eingabe öffnet sie zum Bearbeiten; mit EXE wird die Zeile neu berechnet.
@@ -169,6 +182,8 @@
     </ul>
     <p><b>Tabelle:</b> Zelle antippen, oben Zahl oder Formel eingeben, EXE. Formeln beginnen mit =, z. B. <code>=A1^2</code>, <code>=SUMME(A1:A10)</code>,
       <code>=MITTELWERT(…)</code>, <code>=STABW(…)</code>, <code>=ZUFALLSBEREICH(1;6)</code>, <code>=ZÄHLENWENN(B1:B100;6)</code>, <code>=WENN(A1>3;1;0)</code>.</p>
+    <p><b>Aufgaben:</b> Lehrkräfte erstellen Aufgaben mit Schritten, erwarteten Ergebnissen und Tipps und teilen sie per Link oder QR-Code.
+      Schüler bearbeiten sie im Rechner und geben am Ende einen Abgabe-Code ab (z. B. in Forms). Unter „Abgabe ansehen“ lässt sich der Rechenweg abspielen. Es wird nichts hochgeladen.</p>
     <p class="small">Rechenkern: Giac/Xcas von Bernard Parisse (GPL-3). Dieses Programm ist freie Software unter der GPL-3
       und steht in keiner Verbindung zu einem Taschenrechnerhersteller. Alle Rechnungen laufen nur auf diesem Gerät.</p>
     <form method="dialog"><button>Schließen</button></form>

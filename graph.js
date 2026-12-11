@@ -253,6 +253,7 @@ function refresh() {
   marks = []; trace = null;
   if (st.show === 'table') renderTable(); else draw();
   save();
+  document.dispatchEvent(new CustomEvent('cas:graph', { detail: activeFuncs().map((f) => `y${f.i + 1}=${f.expr}`).join('; ') }));
 }
 
 function renderFuncs() {

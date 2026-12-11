@@ -4,6 +4,7 @@ import { initGraph, redrawGraph } from './graph.js';
 import { initStat, redrawStat } from './stat.js';
 import { initGeo, redrawGeo } from './geo.js';
 import { initTable, redrawTable } from './table.js';
+import { initTask } from './task.js';
 
 const $ = (s) => document.querySelector(s);
 const historyEl = $('#history');
@@ -26,6 +27,7 @@ function onGiacReady() {
   initStat();
   initGeo(caseval);
   initTable(askFields);
+  initTask(caseval, askFields);
 }
 if (Giac.calledRun) onGiacReady();
 else Giac.onRuntimeInitialized = onGiacReady;
@@ -113,6 +115,7 @@ function run() {
   const result = evaluate(expr);
   if (editing) { setEntry(editing, expr, result); stopEdit(); }
   else addEntry(expr, result);
+  document.dispatchEvent(new CustomEvent('cas:run', { detail: { expr, result: result.text, error: !!result.error } }));
   input.value = '';
   input.focus();
 }
@@ -450,7 +453,8 @@ for (const [name, keys] of Object.entries(PADS)) {
 document.querySelectorAll('.tabs [data-tab]').forEach((t) =>
   t.addEventListener('click', () => {
     document.querySelectorAll('.tabs [data-tab]').forEach((x) => x.classList.toggle('active', x === t));
-    document.querySelectorAll('.left .pad').forEach((p) => (p.hidden = p.dataset.pad !== t.dataset.tab));
+    $('#keyboard').classList.toggle('num', t.dataset.tab === 'num');
+    if (t.dataset.tab !== 'num') document.querySelectorAll('.left .pad').forEach((p) => (p.hidden = p.dataset.pad !== t.dataset.tab));
   })
 );
 
