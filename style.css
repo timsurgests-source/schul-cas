@@ -100,3 +100,44 @@ dialog code { background: #eef1f5; padding: 0 .2rem; border-radius: 3px; }
 .dlg-buttons button { padding: .45rem 1rem; border-radius: 6px; border: 1px solid #9aa8bb; background: #fff; }
 .dlg-buttons .primary { background: var(--blue); color: #fff; border-color: var(--blue); }
 .small { font-size: .85rem; color: #555; word-break: break-all; }
+
+/* Module */
+.views { display: flex; gap: .15rem; margin-right: .4rem; background: rgba(255,255,255,.12); border-radius: 7px; padding: .15rem; }
+.views button { background: none; border: 0; color: #fff; padding: .3rem .7rem; border-radius: 5px; font-weight: 600; }
+.views button.active { background: #fff; color: var(--blue); }
+.menubtn.kbdtoggle { margin-left: auto; border: 1px solid rgba(255,255,255,.4); padding: .3rem .6rem; }
+.menubtn.kbdtoggle.active { background: rgba(255,255,255,.25); }
+.menubtn.kbdtoggle + .help { margin-left: 0; }
+body[data-view="graph"] [data-menu="action"], body[data-view="graph"] [data-menu="interactive"] { display: none; }
+.view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.view[hidden] { display: none; }
+.keyboard[hidden] { display: none; }
+
+/* Grafik */
+.g-body { flex: 1; display: grid; grid-template-columns: minmax(15rem, 2fr) minmax(0, 5fr); min-height: 0; }
+.g-side { overflow-y: auto; padding: .4rem; background: #f7f9fc; border-right: 1px solid #dde3ec; }
+.g-main { position: relative; min-height: 0; background: #fff; }
+#g-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#g-canvas[hidden] { display: none; }
+#g-table { position: absolute; inset: 0; overflow: auto; }
+#g-table table { border-collapse: collapse; margin: .4rem; font-variant-numeric: tabular-nums; }
+#g-table th, #g-table td { border: 1px solid #dde3ec; padding: .3rem .7rem; text-align: right; }
+#g-table th { background: #eef2f7; position: sticky; top: 0; }
+.g-func { display: flex; align-items: center; gap: .3rem; margin-bottom: .3rem; }
+.g-func input[type=checkbox] { width: 1.3rem; height: 1.3rem; flex: none; }
+.g-name { font-weight: 700; font-family: ui-monospace, Menlo, monospace; flex: none; }
+.g-func input[type=text] { flex: 1; font-size: 1rem; padding: .4rem; border: 1px solid #9aa8bb; border-radius: 6px; font-family: ui-monospace, Menlo, monospace; -webkit-user-select: text; user-select: text; }
+.g-func input[type=text]:focus { outline: 2px solid var(--blue); }
+.g-del, .g-set { flex: none; background: none; border: 0; color: #789; padding: .3rem; }
+.g-add { background: #fff; border: 1px dashed #9aa8bb; border-radius: 6px; padding: .35rem .7rem; margin: .2rem 0 .6rem; }
+#g-params { border-top: 1px solid #dde3ec; padding-top: .4rem; }
+.g-param { display: flex; align-items: center; gap: .4rem; margin-bottom: .3rem; }
+.g-param b { font-family: ui-monospace, Menlo, monospace; flex: none; }
+.g-param input[type=range] { flex: 1; }
+.g-param output { width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+#g-result { white-space: pre-wrap; background: #fff; border: 1px solid #dde3ec; border-radius: 6px; padding: .5rem; font-size: .9rem; margin-top: .5rem; }
+#param-dialog select { display: block; width: 100%; font-size: 1rem; padding: .4rem; margin-top: .2rem; }
+@media (max-width: 800px) {
+  .g-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(14rem, 1fr); }
+  .g-side { max-height: 40vh; border-right: 0; border-bottom: 1px solid #dde3ec; }
+}

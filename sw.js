@@ -1,10 +1,11 @@
 // Service Worker: speichert die App inkl. Rechenkern für den Offline-Betrieb.
 // Bei jeder Änderung an den Dateien VERSION erhöhen, damit Geräte das Update laden.
-const VERSION = 'schul-cas-v2';
+const VERSION = 'schul-cas-v3';
 const FILES = [
   './',
   'index.html',
   'app.js',
+  'graph.js',
   'style.css',
   'manifest.webmanifest',
   'giac/giac.js',

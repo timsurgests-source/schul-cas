@@ -1,5 +1,6 @@
 // Schul-CAS – freier CAS-Rechner im Browser. GPL-3.0-or-later.
 import Giac from './giac/giac.js';
+import { initGraph, redrawGraph } from './graph.js';
 
 const $ = (s) => document.querySelector(s);
 const historyEl = $('#history');
@@ -8,6 +9,7 @@ const input = $('#input');
 let caseval = null;
 const modes = { decimal: false, complex: false, degree: false };
 let editing = null; // Verlaufszeile, die gerade bearbeitet wird
+let field = null; // Eingabefeld, in das die Bildschirmtastatur schreibt
 let lastAns = null; // letztes Ergebnis (Giacs eigenes ans() zählt auch interne Hilfsaufrufe mit)
 
 // ---------- Rechenkern ----------
@@ -17,6 +19,7 @@ function onGiacReady() {
   $('#loading').hidden = true;
   input.disabled = false;
   input.focus();
+  initGraph(caseval, askFields);
 }
 if (Giac.calledRun) onGiacReady();
 else Giac.onRuntimeInitialized = onGiacReady;
@@ -124,35 +127,49 @@ function convertLast() {
 
 // ---------- Eingabe ----------
 function setInput(text) {
+  field = input;
   input.value = text;
   input.focus();
   input.setSelectionRange(text.length, text.length);
 }
 
+// Die Tastatur schreibt in das zuletzt benutzte Feld (Main-Eingabe oder z. B. y1= im Grafik-Modul)
+document.addEventListener('focusin', (e) => { if (e.target.classList?.contains('kbd')) field = e.target; });
+const tgt = () => (field && document.contains(field) && field.offsetParent !== null ? field : input);
+
 // "|" markiert die Cursorposition nach dem Einfügen
 function insert(text) {
-  const start = input.selectionStart ?? input.value.length;
-  const end = input.selectionEnd ?? start;
+  const f = tgt();
+  const start = f.selectionStart ?? f.value.length;
+  const end = f.selectionEnd ?? start;
   let caret = text.indexOf('|');
   if (caret < 0) caret = text.length; else text = text.replace('|', '');
-  input.value = input.value.slice(0, start) + text + input.value.slice(end);
-  input.focus();
-  input.setSelectionRange(start + caret, start + caret);
+  f.value = f.value.slice(0, start) + text + f.value.slice(end);
+  f.focus();
+  f.setSelectionRange(start + caret, start + caret);
 }
 
 function backspace() {
-  const s = input.selectionStart, e = input.selectionEnd;
-  if (s !== e) { input.value = input.value.slice(0, s) + input.value.slice(e); input.setSelectionRange(s, s); }
-  else if (s > 0) { input.value = input.value.slice(0, s - 1) + input.value.slice(s); input.setSelectionRange(s - 1, s - 1); }
+  const f = tgt();
+  const s = f.selectionStart, e = f.selectionEnd;
+  if (s !== e) { f.value = f.value.slice(0, s) + f.value.slice(e); f.setSelectionRange(s, s); }
+  else if (s > 0) { f.value = f.value.slice(0, s - 1) + f.value.slice(s); f.setSelectionRange(s - 1, s - 1); }
 }
 
 function moveCursor(d) {
-  const p = Math.max(0, Math.min(input.value.length, input.selectionStart + d));
-  input.focus();
-  input.setSelectionRange(p, p);
+  const f = tgt();
+  const p = Math.max(0, Math.min(f.value.length, f.selectionStart + d));
+  f.focus();
+  f.setSelectionRange(p, p);
 }
 
-function clearInput() { input.value = ''; stopEdit(); }
+function clearInput() { const f = tgt(); f.value = ''; if (f === input) stopEdit(); }
+
+// EXE: in Main rechnen, sonst dem Feld Bescheid geben (z. B. Graph neu zeichnen)
+function exe() {
+  const f = tgt();
+  if (f === input) run(); else f.dispatchEvent(new Event('exe'));
+}
 
 // ---------- Befehle für Aktion / Interaktiv / Werkzeugleiste ----------
 // args: [Beschriftung, Vorgabe, optional?]
@@ -248,30 +265,43 @@ async function interactive(c) {
 }
 
 function askParams(c, expr) {
+  return askFields(c.label, c.args.map(([lab, def, opt]) => [lab + (opt ? ' (optional)' : ''), def]), 'Ausdruck: ' + expr);
+}
+
+// Allgemeiner Eingabedialog. fields: [Beschriftung, Vorgabe, Auswahlliste?]
+function askFields(title, fields, note) {
   return new Promise((resolve) => {
     const dlg = $('#param-dialog');
-    $('#param-title').textContent = c.label;
+    $('#param-title').textContent = title;
     const box = $('#param-fields');
     box.innerHTML = '';
-    const p = document.createElement('p');
-    p.className = 'small';
-    p.textContent = 'Ausdruck: ' + expr;
-    box.append(p);
-    const fields = c.args.map(([lab, def, opt]) => {
+    if (note) {
+      const p = document.createElement('p');
+      p.className = 'small';
+      p.textContent = note;
+      box.append(p);
+    }
+    const els = fields.map(([lab, def, options]) => {
       const l = document.createElement('label');
-      l.textContent = lab + (opt ? ' (optional)' : '');
-      const f = document.createElement('input');
-      f.value = def;
-      f.autocapitalize = 'off';
-      f.spellcheck = false;
+      l.textContent = lab;
+      let f;
+      if (Array.isArray(options)) {
+        f = document.createElement('select');
+        for (const o of options) f.append(new Option(o, o, false, o === def));
+      } else {
+        f = document.createElement('input');
+        f.value = def;
+        f.autocapitalize = 'off';
+        f.spellcheck = false;
+      }
       l.append(f);
       box.append(l);
       return f;
     });
-    dlg.onclose = () => resolve(dlg.returnValue === 'ok' ? fields.map((f) => f.value.trim()) : null);
+    dlg.onclose = () => resolve(dlg.returnValue === 'ok' ? els.map((f) => String(f.value).trim()) : null);
     dlg.returnValue = '';
     dlg.showModal();
-    fields[0]?.select();
+    els[0]?.focus();
   });
 }
 
@@ -379,7 +409,7 @@ const PADS = {
     ['7', '7'], ['8', '8'], ['9', '9'], ['×', '*'], ['÷', '/'],
     ['4', '4'], ['5', '5'], ['6', '6'], ['+', '+'], ['−', '-'],
     ['1', '1'], ['2', '2'], ['3', '3'], ['^', '^'], ['x', 'x'],
-    ['0', '0'], ['.', '.'], ['EE', 'E'], ['ans', 'ans()'], ['EXE', run, 'exe'],
+    ['0', '0'], ['.', '.'], ['EE', 'E'], ['ans', 'ans()'], ['EXE', exe, 'exe'],
   ],
 };
 
@@ -405,11 +435,29 @@ document.querySelectorAll('.tabs [data-tab]').forEach((t) =>
 
 // Systemtastatur (z. B. iPad) bei Bedarf statt der Bildschirmtasten
 $('#btn-oskb').addEventListener('click', (e) => {
-  const sys = input.inputMode === 'none';
-  input.inputMode = sys ? 'text' : 'none';
+  const sys = document.body.dataset.kbd !== 'sys';
+  document.body.dataset.kbd = sys ? 'sys' : '';
+  document.querySelectorAll('input.kbd').forEach((f) => (f.inputMode = sys ? 'text' : 'none'));
   e.currentTarget.classList.toggle('active', sys);
-  input.blur(); input.focus();
+  const f = tgt(); f.blur(); f.focus();
 });
+
+// Bildschirmtastatur ein-/ausblenden
+$('#btn-kbd').addEventListener('click', (e) => {
+  const kb = $('#keyboard');
+  kb.hidden = !kb.hidden;
+  e.currentTarget.classList.toggle('active', !kb.hidden);
+  redrawGraph();
+});
+
+// ---------- Module (Main, Grafik) ----------
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.view').forEach((v) => (v.hidden = v.id !== 'view-' + b.dataset.view));
+  document.body.dataset.view = b.dataset.view;
+  closeMenus();
+  if (b.dataset.view === 'graph') redrawGraph();
+}));
 
 // ---------- Modi (Statusleiste) ----------
 function toggleMode(btn, key, on, off) {
@@ -417,6 +465,7 @@ function toggleMode(btn, key, on, off) {
     modes[key] = !modes[key];
     btn.textContent = modes[key] ? on : off;
     applyModes();
+    redrawGraph();
   });
 }
 toggleMode($('#mode-num'), 'decimal', 'Dezimal', 'Standard');
