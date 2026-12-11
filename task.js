@@ -287,6 +287,73 @@ async function shareDraft() {
   dlg.showModal();
 }
 
+// ---------- Import / Export (Textformat) ----------
+// # Titel / Text: … / Rückmeldung: Ende|sofort / Schritt: … / Ergebnis: … / Toleranz: … / Tipp: …
+export function parseTasks(src) {
+  const tasks = [];
+  let t = null, step = null;
+  for (const raw of src.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line === '---') continue;
+    if (line.startsWith('#')) { t = { ...emptyTask(), title: line.replace(/^#+\s*/, ''), steps: [] }; tasks.push(t); step = null; continue; }
+    const m = /^([A-Za-zÄÖÜäöü]+)\s*:\s*(.*)$/.exec(line);
+    if (!t) { t = { ...emptyTask(), steps: [] }; tasks.push(t); }
+    const key = m?.[1].toLowerCase(), val = m?.[2].trim() ?? line;
+    if (key === 'text' || key === 'aufgabe') t.text = t.text ? t.text + '\n' + val : val;
+    else if (key === 'rückmeldung' || key === 'rueckmeldung') t.fb = /sofort/i.test(val) ? 'now' : 'end';
+    else if (key === 'schritt') { step = { q: val, a: '', tol: '', tips: [] }; t.steps.push(step); }
+    else if (key === 'ergebnis' && step) step.a = val;
+    else if (key === 'toleranz' && step) step.tol = val;
+    else if (key === 'tipp' && step) step.tips.push(val);
+    else if (step && !m) step.q += '\n' + line; // Fortsetzung der Anweisung
+    else if (!m) t.text = t.text ? t.text + '\n' + line : line;
+  }
+  return tasks.filter((x) => x.steps.length);
+}
+export function taskToText(t) {
+  const lines = [`# ${t.title || 'Aufgabe'}`];
+  if (t.text) lines.push(...t.text.split('\n').map((l, i) => (i ? l : 'Text: ' + l)));
+  lines.push(`Rückmeldung: ${t.fb === 'now' ? 'sofort' : 'Ende'}`);
+  for (const s of t.steps) {
+    lines.push(`Schritt: ${s.q.replace(/\n/g, ' ')}`, `Ergebnis: ${s.a}`);
+    if (s.tol) lines.push(`Toleranz: ${s.tol}`);
+    for (const tip of s.tips || []) lines.push(`Tipp: ${tip}`);
+  }
+  return lines.join('\n');
+}
+
+function importDialog() {
+  const dlg = $('#task-dialog');
+  const ta = el('textarea', { rows: 12, className: 'td-code', placeholder: '# Extrempunkte\nText: Untersuche f(x)=x^3-3x auf Extrempunkte.\nRückmeldung: Ende\nSchritt: Bilde die erste Ableitung.\nErgebnis: 3x^2-3\nTipp: Potenzregel\nSchritt: Löse f\'(x)=0.\nErgebnis: x=-1; x=1' });
+  const msg = el('p', { className: 'small' });
+  const go = el('button', { textContent: 'Importieren', className: 'td-copy' });
+  go.onclick = async () => {
+    const found = parseTasks(ta.value.replace(/\S*#a=[A-Za-z0-9_-]+/g, ''));
+    for (const m of ta.value.matchAll(/#a=([A-Za-z0-9_-]+)/g)) {
+      try { const t = await unpack(m[1]); if (t?.steps) found.push(t); } catch { /* übergehen */ }
+    }
+    if (!found.length) { msg.textContent = 'Keine Aufgabe erkannt. Jede Aufgabe braucht mindestens eine Zeile „Schritt: …“.'; return; }
+    const list = mine().filter((x) => !found.some((f) => f.id === x.id));
+    ls.set(MINE, [...found, ...list].slice(0, 100));
+    draft = found[0]; renderEditor();
+    msg.textContent = `${found.length} Aufgabe(n) importiert: ${found.map((f) => f.title || 'ohne Titel').join(', ')}. Sie stehen unter „Meine Aufgaben“.`;
+  };
+  dlg.querySelector('.td-body').replaceChildren(el('h3', { textContent: 'Aufgaben importieren' }),
+    el('p', { className: 'small', textContent: 'Text im Format unten einfügen (mehrere Aufgaben untereinander, jede beginnt mit #) oder Aufgaben-Links.' }),
+    ta, go, msg);
+  dlg.showModal();
+}
+function exportDialog() {
+  const text = mine().map(taskToText).join('\n\n');
+  const dlg = $('#task-dialog');
+  const ta = el('textarea', { rows: 14, className: 'td-code', value: text, readOnly: true });
+  const cp = el('button', { textContent: 'Alles kopieren', className: 'td-copy' });
+  cp.onclick = async () => { try { await navigator.clipboard.writeText(text); cp.textContent = 'Kopiert ✓'; } catch { ta.select(); } };
+  dlg.querySelector('.td-body').replaceChildren(el('h3', { textContent: `Meine Aufgaben exportieren (${mine().length})` }),
+    el('p', { className: 'small', textContent: 'Als Sicherung oder zum Übertragen auf ein anderes Gerät: kopieren und dort unter „Importieren“ einfügen.' }), ta, cp);
+  dlg.showModal();
+}
+
 // ---------- Lehrkraft: Abgabe ansehen ----------
 async function readSubmission(text) {
   const parts = [...text.matchAll(/SC1\.(?:(\d+)\/(\d+)\.)?([A-Za-z0-9_-]+)/g)];
@@ -362,6 +429,8 @@ export function initTask(caseval, askFields) {
   btn('Neue Aufgabe', () => { draft = emptyTask(); storeDraft(); renderEditor(); });
   btn('Meine Aufgaben', pick);
   btn('Teilen (Link & QR)', shareDraft);
+  btn('Importieren', importDialog);
+  btn('Exportieren', exportDialog);
   btn('Selbst testen', async () => { await openTask(await pack({ ...draft, id: draft.id + '-t' + newId() })); });
   btn('Abgabe ansehen', async () => {
     const v = await ask('Abgabe ansehen', [['Abgabe-Code (bei mehreren Teilen alle hintereinander einfügen)', '']]);

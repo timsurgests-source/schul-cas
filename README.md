@@ -26,6 +26,18 @@ Im Modul **Tabelle**: Tabellenkalkulation mit Formeln (`=SUMME(A1:A10)`, `=MITTE
 
 Im Bereich **Aufgaben**: Lehrkräfte erstellen Aufgaben mit Schritten, erwarteten Ergebnissen (Prüfung mit Giac auf Gleichwertigkeit) und Tipps, Rückmeldung sofort oder erst am Ende. Geteilt wird per Link/QR-Code (die Aufgabe steckt komprimiert im Link). Schüler erhalten am Ende einen Abgabe-Code mit dem kompletten Rechenweg (bei über 3.900 Zeichen in Teilen, passend für Forms), den die Lehrkraft unter „Abgabe ansehen“ abspielt. Kein Server; Lösungen im Link und Abgabe-Code sind nur verschleiert, nicht fälschungssicher.
 
+Aufgaben lassen sich als Text importieren und exportieren (Reiter Aufgaben → Importieren/Exportieren):
+
+```
+# Titel
+Text: Aufgabentext
+Rückmeldung: Ende        (oder: sofort)
+Schritt: Anweisung
+Ergebnis: 3x^2-3         (mehrere Lösungen: x=-1; x=1)
+Toleranz: 0.01           (optional)
+Tipp: erster Tipp        (beliebig viele)
+```
+
 In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad umschalten.
 
 ## Aufbau
