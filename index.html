@@ -21,6 +21,7 @@
       <button data-view="main" class="active">Main</button>
       <button data-view="graph">Grafik</button>
       <button data-view="stat">Stochastik</button>
+      <button data-view="geo">3D</button>
     </nav>
     <div class="menu" data-menu="edit"><button class="menubtn">Bearbeiten</button><div class="dropdown"></div></div>
     <div class="menu" data-menu="action"><button class="menubtn">Aktion</button><div class="dropdown"></div></div>
@@ -82,6 +83,20 @@
         <div id="s-out"></div>
       </aside>
       <div class="g-main"><canvas id="s-canvas"></canvas></div>
+    </div>
+  </div>
+
+  <div id="view-geo" class="view" hidden>
+    <div class="toolbar"></div>
+    <div class="g-body">
+      <aside class="g-side">
+        <div id="d-objs"></div>
+        <div class="d-calc">
+          <div id="d-calc-sel"></div>
+          <div id="d-calc-out"></div>
+        </div>
+      </aside>
+      <div class="g-main"><canvas id="d-canvas"></canvas></div>
     </div>
   </div>
 

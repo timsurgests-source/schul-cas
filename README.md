@@ -20,6 +20,8 @@ Beispiele: `solve(x^2-4=0,x)`, `factor(x^2-5x+6)`, `diff(sin(x)*x,x)`, `integrat
 Im Modul **Grafik**: Funktionen y1, y2 … zeichnen, Funktionsscharen mit Schiebereglern (Parameter werden automatisch erkannt), Wertetabelle, Zoomen/Verschieben, Analyse (Nullstellen, Extrem-, Wende-, Schnittpunkte, Integral).
 Im Modul **Stochastik**: Kennzahlen aus Listen (auch Erwartungswert/Varianz einer Verteilung), Binomialverteilung mit Histogramm, Normalverteilung mit Glockenkurve und Quantil, Simulation (Zufallszahlen, Bernoulli-Ketten), Konfidenzintervalle.
 
+Im Modul **3D**: Punkte, Vektoren, Geraden und Ebenen (Koordinaten-, Parameter-, Normalenform oder drei Punkte) eingeben, drehbar darstellen und Lagebeziehungen, Schnittpunkte/-geraden, Abstände, Winkel, Lotfußpunkte berechnen.
+
 In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad umschalten.
 
 ## Aufbau
@@ -27,6 +29,7 @@ In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad ums
 | Datei | Zweck |
 |---|---|
 | `index.html`, `app.js`, `style.css` | Oberfläche (Main-Anwendung mit Verlauf und Tastatur) |
+| `geo.js` | 3D-Geometrie |
 | `stat.js` | Stochastik-Modul |
 | `graph.js` | Grafik-Modul (Graphen, Schieberegler, Wertetabelle, Analyse) |
 | `giac/giac.js`, `giac/giac.wasm` | Rechenkern Giac/Xcas als WebAssembly (ca. 14 MB) |

@@ -160,3 +160,25 @@ body[data-view="stat"] [data-menu="action"], body[data-view="stat"] [data-menu="
 #s-out td.s-note { text-align: left; font-weight: 400; color: #667; font-size: .82rem; }
 .views { flex-wrap: nowrap; }
 @media (max-width: 520px) { .views button { padding: .3rem .45rem; font-size: .9rem; } .menu[data-menu="edit"] { display: none; } }
+
+/* 3D-Geometrie */
+body[data-view="geo"] [data-menu="action"], body[data-view="geo"] [data-menu="interactive"] { display: none; }
+#d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.d-obj { background: #fff; border: 1px solid #dde3ec; border-radius: 8px; padding: .4rem; margin-bottom: .4rem; }
+.d-head { display: flex; align-items: center; gap: .3rem; margin-bottom: .3rem; }
+.d-type { font-weight: 700; font-size: .85rem; width: 3.6rem; flex: none; }
+.d-name { width: 3.2rem; flex: none; font-size: 1rem; padding: .25rem .35rem; border: 1px solid #9aa8bb; border-radius: 5px; font-family: ui-monospace, Menlo, monospace; }
+.d-head select { flex: 1; font-size: .9rem; padding: .25rem; }
+.d-head .g-set { margin-left: auto; }
+.d-head select + .g-set { margin-left: 0; }
+.d-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .3rem; }
+.d-info { font-family: ui-monospace, Menlo, monospace; font-size: .82rem; color: #456; margin-top: .3rem; word-break: break-word; }
+.d-info.err { color: #b00020; }
+.d-calc { border-top: 1px solid #dde3ec; margin-top: .5rem; padding-top: .5rem; }
+#d-calc-sel { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; font-size: .9rem; }
+#d-calc-sel select { font-size: 1rem; padding: .3rem; }
+#d-calc-out table { width: 100%; border-collapse: collapse; background: #fff; margin-top: .4rem; }
+#d-calc-out th, #d-calc-out td { border-bottom: 1px solid #e3e7ee; padding: .3rem .4rem; font-size: .9rem; text-align: left; }
+#d-calc-out th { font-weight: 500; color: #445; }
+#d-calc-out td { font-family: ui-monospace, Menlo, monospace; text-align: right; }
+#d-calc-out td.d-verdict { font-family: inherit; text-align: left; font-weight: 700; color: var(--blue); }
