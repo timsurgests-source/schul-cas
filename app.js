@@ -4,18 +4,18 @@ import Giac from './giac/giac.js';
 const $ = (s) => document.querySelector(s);
 const historyEl = $('#history');
 const input = $('#input');
-const statusEl = $('#status');
 
 let caseval = null;
 const modes = { decimal: false, complex: false, degree: false };
+let editing = null; // Verlaufszeile, die gerade bearbeitet wird
+let lastAns = null; // letztes Ergebnis (Giacs eigenes ans() zählt auch interne Hilfsaufrufe mit)
 
 // ---------- Rechenkern ----------
 function onGiacReady() {
   caseval = Giac.cwrap('caseval', 'string', ['string']);
   applyModes();
-  statusEl.hidden = true;
+  $('#loading').hidden = true;
   input.disabled = false;
-  $('#btn-exe').disabled = false;
   input.focus();
 }
 if (Giac.calledRun) onGiacReady();
@@ -27,59 +27,99 @@ function applyModes() {
   caseval(`complex_mode:=${modes.complex ? 1 : 0}`);
 }
 
-function isError(s) {
-  return /^(Error|Erreur|Syntax|.*error)/i.test(s) || s.includes('Error:');
+const isError = (s) => /^(Error|Erreur|Syntax)/i.test(s) || s.includes('Error:');
+
+function toTex(res) {
+  try {
+    const t = caseval(`latex(quote(${res}))`);
+    return isError(t) ? null : t.replace(/^"|"$/g, '');
+  } catch { return null; }
 }
 
-function evaluate(expr) {
+function evaluate(expr, decimal = modes.decimal) {
   // Giac würde "x=2" auf oberster Ebene als Zuweisung lesen; wie im ClassPad soll es eine Gleichung bleiben.
   if (/^\s*[A-Za-z_]\w*\s*=(?!=)/.test(expr)) expr = `[${expr}][0]`;
+  if (lastAns !== null) expr = expr.replace(/\bans\(\)/g, `(${lastAns})`);
   let res;
   try {
-    res = caseval(modes.decimal ? `evalf(${expr})` : expr);
+    res = caseval(decimal ? `evalf(${expr})` : expr);
   } catch (e) {
     return { text: 'Fehler: ' + e, error: true };
   }
   if (isError(res)) return { text: res, error: true };
-  let tex = null;
-  try {
-    const t = caseval(`latex(quote(${res}))`);
-    if (!isError(t)) tex = t.replace(/^"|"$/g, '');
-  } catch (e) { /* Ausgabe dann als Text */ }
-  return { text: res, tex };
+  lastAns = res;
+  return { text: res, tex: toTex(res) };
 }
 
 // ---------- Verlauf ----------
+function renderOut(out, result) {
+  out.className = 'out' + (result.error ? ' error' : '');
+  out.textContent = '';
+  if (result.tex && window.katex) {
+    try { katex.render(result.tex, out, { throwOnError: true }); return; } catch { /* Text */ }
+  }
+  out.textContent = result.text;
+}
+
 function addEntry(expr, result) {
   const row = document.createElement('div');
   row.className = 'entry';
   const inp = document.createElement('div');
   inp.className = 'in';
-  inp.textContent = expr;
-  inp.title = 'Antippen, um die Eingabe zu übernehmen';
-  inp.onclick = () => setInput(expr);
   const out = document.createElement('div');
-  out.className = 'out' + (result.error ? ' error' : '');
-  if (result.tex && window.katex) {
-    try {
-      katex.render(result.tex, out, { throwOnError: true, displayMode: false });
-    } catch { out.textContent = result.text; }
-  } else {
-    out.textContent = result.text;
-  }
-  out.title = 'Antippen, um das Ergebnis einzufügen';
-  if (!result.error) out.onclick = () => insert(result.text);
   row.append(inp, out);
+  row._out = out;
+  setEntry(row, expr, result);
+  inp.onclick = () => startEdit(row);
+  out.onclick = () => { if (!row._result.error) insert(row._result.text); };
   historyEl.append(row);
   historyEl.scrollTop = historyEl.scrollHeight;
+}
+
+function setEntry(row, expr, result) {
+  row._expr = expr;
+  row._result = result;
+  row._alt = null; // umgewandelte Darstellung (⇔)
+  row.querySelector('.in').textContent = expr;
+  renderOut(row._out, result);
+}
+
+function startEdit(row) {
+  stopEdit();
+  editing = row;
+  row.classList.add('editing');
+  $('#edit-flag').hidden = false;
+  setInput(row._expr);
+}
+
+function stopEdit() {
+  if (editing) editing.classList.remove('editing');
+  editing = null;
+  $('#edit-flag').hidden = true;
 }
 
 function run() {
   const expr = input.value.trim();
   if (!expr || !caseval) return;
-  addEntry(expr, evaluate(expr));
+  const result = evaluate(expr);
+  if (editing) { setEntry(editing, expr, result); stopEdit(); }
+  else addEntry(expr, result);
   input.value = '';
   input.focus();
+}
+
+// ⇔: letztes Ergebnis zwischen exakt und dezimal umschalten
+function convertLast() {
+  const row = historyEl.lastElementChild;
+  if (!row || row._result.error || !caseval) return;
+  if (!row._alt) {
+    const t = row._result.text;
+    const alt = caseval(modes.decimal ? `exact(${t})` : `evalf(${t})`);
+    row._alt = isError(alt) ? row._result : { text: alt, tex: toTex(alt) };
+    row._showAlt = false;
+  }
+  row._showAlt = !row._showAlt;
+  renderOut(row._out, row._showAlt ? row._alt : row._result);
 }
 
 // ---------- Eingabe ----------
@@ -102,9 +142,8 @@ function insert(text) {
 
 function backspace() {
   const s = input.selectionStart, e = input.selectionEnd;
-  if (s !== e) input.value = input.value.slice(0, s) + input.value.slice(e);
-  else if (s > 0) { input.value = input.value.slice(0, s - 1) + input.value.slice(s); input.setSelectionRange(s - 1, s - 1); return; }
-  input.setSelectionRange(s, s);
+  if (s !== e) { input.value = input.value.slice(0, s) + input.value.slice(e); input.setSelectionRange(s, s); }
+  else if (s > 0) { input.value = input.value.slice(0, s - 1) + input.value.slice(s); input.setSelectionRange(s - 1, s - 1); }
 }
 
 function moveCursor(d) {
@@ -113,40 +152,240 @@ function moveCursor(d) {
   input.setSelectionRange(p, p);
 }
 
+function clearInput() { input.value = ''; stopEdit(); }
+
+// ---------- Befehle für Aktion / Interaktiv / Werkzeugleiste ----------
+// args: [Beschriftung, Vorgabe, optional?]
+const V = ['Variable', 'x'];
+const COMMANDS = {
+  'Umformungen': [
+    { label: 'simplify – vereinfachen', cmd: 'simplify' },
+    { label: 'expand – ausmultiplizieren', cmd: 'expand' },
+    { label: 'factor – faktorisieren', cmd: 'factor' },
+    { label: 'propFrac – echter Bruch', cmd: 'propfrac' },
+    { label: 'partfrac – Partialbrüche', cmd: 'partfrac' },
+    { label: 'Zähler', cmd: 'numer' },
+    { label: 'Nenner', cmd: 'denom' },
+    { label: 'approx – dezimal', cmd: 'evalf' },
+    { label: 'exact – exakt', cmd: 'exact' },
+  ],
+  'Analysis': [
+    { label: 'diff – ableiten', cmd: 'diff', args: [V, ['Ordnung', '1']] },
+    { label: '∫ – integrieren', cmd: 'integrate', args: [V, ['untere Grenze', '', true], ['obere Grenze', '', true]] },
+    { label: 'lim – Grenzwert', cmd: 'limit', args: [V, ['gegen', 'inf']] },
+    { label: 'Σ – Summe', cmd: 'sum', args: [['Laufvariable', 'k'], ['von', '1'], ['bis', 'n']] },
+    { label: 'Π – Produkt', cmd: 'product', args: [['Laufvariable', 'k'], ['von', '1'], ['bis', 'n']] },
+    { label: 'taylor – Taylorpolynom', cmd: 'taylor', args: [['Variable = Stelle', 'x=0'], ['Ordnung', '3']], tail: 'polynom' },
+    { label: 'fMin – Minimalstelle', cmd: 'fMin', args: [V] },
+    { label: 'fMax – Maximalstelle', cmd: 'fMax', args: [V] },
+  ],
+  'Gleichungen': [
+    { label: 'solve – lösen', cmd: 'solve', args: [V] },
+    { label: 'Nullstellen', cmd: 'zeros', args: [V] },
+    { label: 'fsolve – numerisch lösen', cmd: 'fsolve', args: [V] },
+    { label: 'csolve – komplex lösen', cmd: 'csolve', args: [V] },
+    { label: 'LGS lösen (Liste von Gleichungen)', cmd: 'linsolve', args: [['Variablen', '[x,y]']] },
+  ],
+  'Matrix / Vektor': [
+    { label: 'det – Determinante', cmd: 'det' },
+    { label: 'inv – Inverse', cmd: 'inv' },
+    { label: 'trn – transponieren', cmd: 'tran' },
+    { label: 'rref – Stufenform', cmd: 'rref' },
+    { label: 'Eigenwerte', cmd: 'eigenvals' },
+    { label: 'Skalarprodukt', cmd: 'dot', args: [['zweiter Vektor', '']] },
+    { label: 'Kreuzprodukt', cmd: 'cross', args: [['zweiter Vektor', '']] },
+    { label: 'Betrag / Norm', cmd: 'l2norm' },
+  ],
+  'Statistik / W-keit': [
+    { label: 'Mittelwert (Liste)', cmd: 'mean' },
+    { label: 'Median (Liste)', cmd: 'median' },
+    { label: 'Standardabweichung (Liste)', cmd: 'stddev' },
+    { label: 'Binomial P(X=k): n', cmd: 'binomial', args: [['k', ''], ['p', '']] },
+    { label: 'Binomial P(X≤k): n', cmd: 'binomial_cdf', args: [['p', ''], ['k', '']] },
+    { label: 'Normalvert. P(a≤X≤b): μ', cmd: 'normal_cdf', args: [['σ', '1'], ['a', ''], ['b', '']], wrap: 'evalf' },
+  ],
+  'Zahlen': [
+    { label: 'Primfaktoren', cmd: 'ifactor' },
+    { label: 'ggT', cmd: 'gcd', args: [['zweite Zahl', '']] },
+    { label: 'kgV', cmd: 'lcm', args: [['zweite Zahl', '']] },
+    { label: 'Rest (mod)', cmd: 'irem', args: [['Teiler', '']] },
+    { label: 'runden', cmd: 'round', args: [['Nachkommastellen', '2']] },
+  ],
+};
+
+function buildCall(c, expr, values) {
+  let a = [expr, ...values];
+  while (a.length > 1 && a[a.length - 1] === '' && c.args[a.length - 2]?.[2]) a.pop(); // optionale leere Angaben weglassen
+  if (c.tail) a.push(c.tail);
+  const call = `${c.cmd}(${a.join(',')})`;
+  return c.wrap ? `${c.wrap}(${call})` : call;
+}
+
+// Aktion: Vorlage einfügen
+function actionInsert(c) {
+  const defs = (c.args || []).filter((x) => !x[2]).map((x) => x[1]).concat(c.tail ? [c.tail] : []);
+  insert(c.wrap ? `${c.wrap}(${c.cmd}(|${defs.map((d) => ',' + d).join('')}))` : `${c.cmd}(|${defs.map((d) => ',' + d).join('')})`);
+}
+
+// Interaktiv: auf Eingabe/Markierung bzw. letztes Ergebnis anwenden
+async function interactive(c) {
+  const s = input.selectionStart, e = input.selectionEnd;
+  const hasSel = s !== e;
+  const expr = (hasSel ? input.value.slice(s, e) : input.value).trim() || 'ans()';
+  let values = [];
+  if (c.args?.length) {
+    values = await askParams(c, expr);
+    if (!values) return;
+  }
+  const call = buildCall(c, expr, values);
+  if (hasSel) {
+    input.value = input.value.slice(0, s) + call + input.value.slice(e);
+    input.setSelectionRange(s + call.length, s + call.length);
+  } else {
+    input.value = call;
+    run();
+  }
+}
+
+function askParams(c, expr) {
+  return new Promise((resolve) => {
+    const dlg = $('#param-dialog');
+    $('#param-title').textContent = c.label;
+    const box = $('#param-fields');
+    box.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'small';
+    p.textContent = 'Ausdruck: ' + expr;
+    box.append(p);
+    const fields = c.args.map(([lab, def, opt]) => {
+      const l = document.createElement('label');
+      l.textContent = lab + (opt ? ' (optional)' : '');
+      const f = document.createElement('input');
+      f.value = def;
+      f.autocapitalize = 'off';
+      f.spellcheck = false;
+      l.append(f);
+      box.append(l);
+      return f;
+    });
+    dlg.onclose = () => resolve(dlg.returnValue === 'ok' ? fields.map((f) => f.value.trim()) : null);
+    dlg.returnValue = '';
+    dlg.showModal();
+    fields[0]?.select();
+  });
+}
+
+function buildMenu(name, onPick) {
+  const dd = document.querySelector(`[data-menu="${name}"] .dropdown`);
+  for (const [group, cmds] of Object.entries(COMMANDS)) {
+    const sub = document.createElement('div');
+    sub.className = 'group';
+    const h = document.createElement('button');
+    h.className = 'grouphead';
+    h.textContent = group;
+    const list = document.createElement('div');
+    list.className = 'items';
+    for (const c of cmds) {
+      const b = document.createElement('button');
+      b.textContent = c.label;
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      b.onclick = () => { closeMenus(); onPick(c); };
+      list.append(b);
+    }
+    h.addEventListener('pointerdown', (e) => e.preventDefault());
+    h.onclick = () => sub.classList.toggle('open');
+    sub.append(h, list);
+    dd.append(sub);
+  }
+}
+buildMenu('action', actionInsert);
+buildMenu('interactive', interactive);
+
+// Bearbeiten-Menü
+const EDIT = [
+  ['Eingabe löschen', clearInput],
+  ['Letzte Zeile entfernen', () => { historyEl.lastElementChild?.remove(); stopEdit(); }],
+  ['Alles löschen (neu beginnen)', () => {
+    historyEl.innerHTML = ''; stopEdit(); lastAns = null;
+    if (caseval) { caseval('restart'); applyModes(); }
+  }],
+  ['Variablen anzeigen', () => { input.value = 'VARS'; run(); }],
+];
+for (const [label, fn] of EDIT) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = () => { closeMenus(); fn(); };
+  document.querySelector('[data-menu="edit"] .dropdown').append(b);
+}
+
+function closeMenus() { document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open')); }
+document.querySelectorAll('.menu .menubtn').forEach((btn) => {
+  btn.addEventListener('pointerdown', (e) => e.preventDefault());
+  btn.onclick = (e) => {
+    const m = btn.parentElement, was = m.classList.contains('open');
+    closeMenus();
+    if (!was) m.classList.add('open');
+    e.stopPropagation();
+  };
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
+
+// Werkzeugleiste: wie Interaktiv
+const findCmd = (name) => Object.values(COMMANDS).flat().find((c) => c.cmd === name);
+document.querySelectorAll('.toolbar [data-tool]').forEach((b) => {
+  b.addEventListener('pointerdown', (e) => e.preventDefault());
+  b.onclick = () => interactive(findCmd(b.dataset.tool));
+});
+$('#tb-convert').addEventListener('pointerdown', (e) => e.preventDefault());
+$('#tb-convert').onclick = convertLast;
+
 // ---------- Tastatur ----------
 // [Beschriftung, Einfügetext oder Aktion, CSS-Klasse]
 const PADS = {
-  zahl: [
-    ['x', 'x'], ['y', 'y'], ['(', '('], [')', ')'], [',', ','], ['⌫', backspace, 'fn'],
-    ['7', '7'], ['8', '8'], ['9', '9'], ['÷', '/'], ['xⁿ', '^'], ['AC', () => (input.value = ''), 'fn'],
-    ['4', '4'], ['5', '5'], ['6', '6'], ['×', '*'], ['x²', '^2'], ['◀', () => moveCursor(-1), 'fn'],
-    ['1', '1'], ['2', '2'], ['3', '3'], ['−', '-'], ['√', 'sqrt(|)'], ['▶', () => moveCursor(1), 'fn'],
-    ['0', '0'], ['.', '.'], ['EE', 'E'], ['+', '+'], ['=', '='], ['ans', 'ans()'],
+  math1: [
+    ['x', 'x'], ['y', 'y'], ['z', 'z'], ['t', 't'], ['π', 'pi'], ['e', 'e'],
+    ['x²', '^2'], ['xⁿ', '^'], ['√', 'sqrt(|)'], ['ⁿ√', 'surd(|,)'], ['a/b', '(|)/()'], ['x⁻¹', '^(-1)'],
+    ['eˣ', 'exp(|)'], ['ln', 'ln(|)'], ['log', 'log10(|)'], ['logₐb', 'logb(|,)'], ['|x|', 'abs(|)'], ['i', 'i'],
+    ['<', '<'], ['>', '>'], ['≤', '<='], ['≥', '>='], ['=', '='], [':=', ':='],
+    ['{', '['], ['}', ']'], ['∞', 'inf'], ['ans', 'ans()'], ['◀', () => moveCursor(-1), 'fn'], ['▶', () => moveCursor(1), 'fn'],
   ],
-  math: [
-    ['sin', 'sin(|)'], ['cos', 'cos(|)'], ['tan', 'tan(|)'], ['π', 'pi'], ['e', 'e'], ['i', 'i'],
-    ['sin⁻¹', 'asin(|)'], ['cos⁻¹', 'acos(|)'], ['tan⁻¹', 'atan(|)'], ['ln', 'ln(|)'], ['log', 'log10(|)'], ['eˣ', 'exp(|)'],
-    ['ⁿ√', 'surd(|,n)'], ['|x|', 'abs(|)'], ['n!', '!'], ['nCr', 'comb(|,)'], ['nPr', 'perm(|,)'], ['∞', 'inf'],
-    ['<', '<'], ['>', '>'], ['≤', '<='], ['≥', '>='], ['≠', '!='], [':=', ':='],
-    ['{ }', '[|]'], ['Matrix', '[[|,],[,]]'], ['det', 'det(|)'], ['Inv', 'inv(|)'], ['ggT', 'gcd(|,)'], ['kgV', 'lcm(|,)'],
+  math2: [
+    ['d/dx', 'diff(|,x)'], ['d²/dx²', 'diff(|,x,2)'], ['∫', 'integrate(|,x)'], ['∫ₐᵇ', 'integrate(|,x,,)'], ['lim', 'limit(|,x,)'], ['Σ', 'sum(|,k,1,n)'],
+    ['Π', 'product(|,k,1,n)'], ['n!', '!'], ['nCr', 'comb(|,)'], ['nPr', 'perm(|,)'], ['f(x)', 'f(x)'], ['f(x):=', 'f(x):='],
+    ['g(x):=', 'g(x):='], ['[2×2]', '[[|,],[,]]'], ['[3×3]', '[[|,,],[,,],[,,]]'], ['Vektor', '[|,,]'], ['det', 'det(|)'], ['Inv', 'inv(|)'],
+    ['solve', 'solve(|,x)'], ['factor', 'factor(|)'], ['expand', 'expand(|)'], ['simplify', 'simplify(|)'], ['approx', 'evalf(|)'], ['exact', 'exact(|)'],
+    ['ggT', 'gcd(|,)'], ['kgV', 'lcm(|,)'], ['mod', 'irem(|,)'], ['purge', 'purge(|)'], ['◀', () => moveCursor(-1), 'fn'], ['▶', () => moveCursor(1), 'fn'],
   ],
-  cas: [
-    ['solve', 'solve(|,x)'], ['factor', 'factor(|)'], ['expand', 'expand(|)'], ['simplify', 'simplify(|)'], ['approx', 'evalf(|)'], ['exakt', 'exact(|)'],
-    ['d/dx', 'diff(|,x)'], ['∫dx', 'integrate(|,x)'], ['∫ₐᵇ', 'integrate(|,x,a,b)'], ['lim', 'limit(|,x,)'], ['Σ', 'sum(|,k,1,n)'], ['Π', 'product(|,k,1,n)'],
-    ['f(x):=', 'f(x):='], ['f(', 'f(|)'], ['g(x):=', 'g(x):='], ['Extremst.', 'solve(diff(|,x)=0,x)'], ['Wendest.', 'solve(diff(|,x,2)=0,x)'], ['f\'\'', 'diff(|,x,2)'],
-    ['LGS', 'linsolve([|],[x,y])'], ['Bruch', 'propfrac(|)'], ['Partial', 'partfrac(|)'], ['Nullst.', 'solve(|=0,x)'], ['Zähler', 'numer(|)'], ['Nenner', 'denom(|)'],
-    ['NormCD', 'evalf(normal_cdf(|,σ,a,b))'], ['BinomPD', 'binomial(|,k,p)'], ['BinomCD', 'binomial_cdf(|,p,k)'], ['purge', 'purge(|)'], ['Vektor', '[|,,]'], ['Kreuz', 'cross(|,)'],
+  math3: [
+    ['Binom=', 'binomial(|,k,p)'], ['Binom≤', 'binomial_cdf(|,p,k)'], ['Normal', 'evalf(normal_cdf(|,σ,a,b))'], ['mean', 'mean(|)'], ['median', 'median(|)'], ['σ', 'stddev(|)'],
+    ['Primf.', 'ifactor(|)'], ['round', 'round(|,2)'], ['floor', 'floor(|)'], ['ceil', 'ceil(|)'], ['rand', 'rand(|)'], ['sign', 'sign(|)'],
+    ['Nullst.', 'zeros(|,x)'], ['fMin', 'fMin(|,x)'], ['fMax', 'fMax(|,x)'], ['taylor', 'taylor(|,x=0,3,polynom)'], ['LGS', 'linsolve([|],[x,y])'], ['Kreuz', 'cross(|,)'],
+    ['a', 'a'], ['b', 'b'], ['c', 'c'], ['k', 'k'], ['n', 'n'], ['p', 'p'],
+    ['"', '"'], ['_', '_'], [';', ';'], ['!=', '!='], ['◀', () => moveCursor(-1), 'fn'], ['▶', () => moveCursor(1), 'fn'],
+  ],
+  trig: [
+    ['sin', 'sin(|)'], ['cos', 'cos(|)'], ['tan', 'tan(|)'], ['sin⁻¹', 'asin(|)'], ['cos⁻¹', 'acos(|)'], ['tan⁻¹', 'atan(|)'],
+    ['sinh', 'sinh(|)'], ['cosh', 'cosh(|)'], ['tanh', 'tanh(|)'], ['sinh⁻¹', 'asinh(|)'], ['cosh⁻¹', 'acosh(|)'], ['tanh⁻¹', 'atanh(|)'],
+    ['π', 'pi'], ['θ', 'θ'], ['°→rad', '*pi/180'], ['rad→°', '*180/pi'], ['tExpand', 'texpand(|)'], ['tCollect', 'tcollect(|)'],
+    ['x', 'x'], ['t', 't'], ['^2', '^2'], ['√', 'sqrt(|)'], ['◀', () => moveCursor(-1), 'fn'], ['▶', () => moveCursor(1), 'fn'],
   ],
   abc: [
     ...'qwertzuiop'.split('').map((c) => [c, c]),
     ...'asdfghjkl'.split('').map((c) => [c, c]), ['_', '_'],
-    ...'yxcvbnm'.split('').map((c) => [c, c]), ['"', '"'], ['␣', ' '], ['⌫', backspace, 'fn'],
+    ...'yxcvbnm'.split('').map((c) => [c, c]), ['"', '"'], ['␣', ' '], [':=', ':='],
+  ],
+  num: [
+    ['(', '('], [')', ')'], [',', ','], ['⌫', backspace, 'fn'], ['AC', clearInput, 'fn'],
+    ['7', '7'], ['8', '8'], ['9', '9'], ['×', '*'], ['÷', '/'],
+    ['4', '4'], ['5', '5'], ['6', '6'], ['+', '+'], ['−', '-'],
+    ['1', '1'], ['2', '2'], ['3', '3'], ['^', '^'], ['x', 'x'],
+    ['0', '0'], ['.', '.'], ['EE', 'E'], ['ans', 'ans()'], ['EXE', run, 'exe'],
   ],
 };
 
 for (const [name, keys] of Object.entries(PADS)) {
   const pad = document.querySelector(`[data-pad="${name}"]`);
-  pad.style.setProperty('--cols', name === 'abc' ? 10 : 6);
+  pad.style.setProperty('--cols', name === 'abc' ? 10 : name === 'num' ? 5 : 6);
   for (const [label, action, cls] of keys) {
     const b = document.createElement('button');
     b.textContent = label;
@@ -160,7 +399,7 @@ for (const [name, keys] of Object.entries(PADS)) {
 document.querySelectorAll('.tabs [data-tab]').forEach((t) =>
   t.addEventListener('click', () => {
     document.querySelectorAll('.tabs [data-tab]').forEach((x) => x.classList.toggle('active', x === t));
-    document.querySelectorAll('.pad').forEach((p) => (p.hidden = p.dataset.pad !== t.dataset.tab));
+    document.querySelectorAll('.left .pad').forEach((p) => (p.hidden = p.dataset.pad !== t.dataset.tab));
   })
 );
 
@@ -172,30 +411,25 @@ $('#btn-oskb').addEventListener('click', (e) => {
   input.blur(); input.focus();
 });
 
-// ---------- Modi & Aktionen ----------
+// ---------- Modi (Statusleiste) ----------
 function toggleMode(btn, key, on, off) {
   btn.addEventListener('click', () => {
     modes[key] = !modes[key];
     btn.textContent = modes[key] ? on : off;
-    btn.classList.toggle('active', modes[key]);
     applyModes();
   });
 }
-toggleMode($('#mode-num'), 'decimal', 'Dezimal', 'Exakt');
-toggleMode($('#mode-complex'), 'complex', 'Komplex', 'Reell');
+toggleMode($('#mode-num'), 'decimal', 'Dezimal', 'Standard');
+toggleMode($('#mode-complex'), 'complex', 'Cplx', 'Reell');
 toggleMode($('#mode-angle'), 'degree', 'Grad', 'Rad');
 
-$('#btn-exe').addEventListener('click', run);
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); run(); }
-});
-$('#btn-clear').addEventListener('click', () => {
-  historyEl.innerHTML = '';
-  if (caseval) { caseval('restart'); applyModes(); }
+  if (e.key === 'Escape') clearInput();
 });
 $('#btn-help').addEventListener('click', () => $('#help').showModal());
 
 // ---------- Offline-Betrieb ----------
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service Worker:', e));
-}
+try {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service Worker:', e));
+} catch (e) { console.warn('Service Worker nicht verfügbar:', e); }

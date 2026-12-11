@@ -15,8 +15,9 @@ Dies ist ein unabhängiges Schulprojekt und steht in keiner Verbindung zu einem 
 ## Bedienung
 
 Eingabe tippen (Bildschirmtasten oder ⌨︎ für die Systemtastatur) und **EXE** drücken.
+Die Bedienung lehnt sich an gängige CAS-Taschenrechner an: Menüs „Aktion“ (Vorlage einfügen) und „Interaktiv“ (Befehl auf die Eingabe anwenden, fehlende Angaben per Dialog), Werkzeugleiste mit ⇔ (exakt/dezimal), Statusleiste für die Modi, frühere Zeilen antippen zum Bearbeiten.
 Beispiele: `solve(x^2-4=0,x)`, `factor(x^2-5x+6)`, `diff(sin(x)*x,x)`, `integrate(x^2,x,0,1)`, `f(x):=x^3-3x`.
-Oben lassen sich Exakt/Dezimal, Reell/Komplex und Rad/Grad umschalten.
+In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad umschalten.
 
 ## Aufbau
 

@@ -16,59 +16,89 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
+  <header class="menubar">
     <span class="title">Schul-CAS</span>
-    <div class="modes">
-      <button id="mode-num" class="mode" title="Exakte oder dezimale Ausgabe">Exakt</button>
-      <button id="mode-complex" class="mode" title="Reelle oder komplexe Rechnung">Reell</button>
-      <button id="mode-angle" class="mode" title="Winkelmaß">Rad</button>
-    </div>
-    <div class="actions">
-      <button id="btn-clear" title="Alle Zeilen löschen">Neu</button>
-      <button id="btn-help" title="Hilfe">?</button>
-    </div>
+    <div class="menu" data-menu="edit"><button class="menubtn">Bearbeiten</button><div class="dropdown"></div></div>
+    <div class="menu" data-menu="action"><button class="menubtn">Aktion</button><div class="dropdown"></div></div>
+    <div class="menu" data-menu="interactive"><button class="menubtn">Interaktiv</button><div class="dropdown"></div></div>
+    <button id="btn-help" class="menubtn help" title="Hilfe">?</button>
   </header>
+
+  <div class="toolbar">
+    <button id="tb-convert" title="Letztes Ergebnis zwischen exakt und dezimal umwandeln">⇔</button>
+    <button data-tool="simplify" title="Vereinfachen">Vereinf</button>
+    <button data-tool="solve" title="Lösen">solve</button>
+    <button data-tool="diff" title="Ableiten">d/dx</button>
+    <button data-tool="integrate" title="Integrieren">∫dx</button>
+    <button data-tool="factor" title="Faktorisieren">factor</button>
+    <button data-tool="expand" title="Ausmultiplizieren">expand</button>
+  </div>
 
   <main id="history" aria-live="polite"></main>
 
-  <div id="status" class="status">Rechenkern wird geladen …</div>
+  <div id="loading" class="loading">Rechenkern wird geladen …</div>
 
   <div class="inputbar">
+    <span id="edit-flag" class="edit-flag" hidden>Zeile bearbeiten</span>
     <input id="input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off"
            spellcheck="false" inputmode="none" placeholder="z. B. solve(x^2-4=0, x)" disabled>
-    <button id="btn-exe" class="exe" disabled>EXE</button>
   </div>
 
+  <footer class="statusbar">
+    <button id="mode-algeb" class="smode" disabled>Algeb</button>
+    <button id="mode-num" class="smode" title="Exakte oder dezimale Ausgabe">Standard</button>
+    <button id="mode-complex" class="smode" title="Reelle oder komplexe Rechnung">Reell</button>
+    <button id="mode-angle" class="smode" title="Winkelmaß">Rad</button>
+  </footer>
+
   <section id="keyboard" class="keyboard">
-    <nav class="tabs">
-      <button data-tab="zahl" class="active">123</button>
-      <button data-tab="math">Math</button>
-      <button data-tab="cas">CAS</button>
-      <button data-tab="abc">abc</button>
-      <button id="btn-oskb" title="Systemtastatur">⌨︎</button>
-    </nav>
-    <div class="pad" data-pad="zahl"></div>
-    <div class="pad" data-pad="math" hidden></div>
-    <div class="pad" data-pad="cas" hidden></div>
-    <div class="pad" data-pad="abc" hidden></div>
+    <div class="left">
+      <nav class="tabs">
+        <button data-tab="math1" class="active">Math1</button>
+        <button data-tab="math2">Math2</button>
+        <button data-tab="math3">Math3</button>
+        <button data-tab="trig">Trig</button>
+        <button data-tab="abc">abc</button>
+        <button id="btn-oskb" title="iPad-Tastatur verwenden">⌨︎</button>
+      </nav>
+      <div class="pad" data-pad="math1"></div>
+      <div class="pad" data-pad="math2" hidden></div>
+      <div class="pad" data-pad="math3" hidden></div>
+      <div class="pad" data-pad="trig" hidden></div>
+      <div class="pad" data-pad="abc" hidden></div>
+    </div>
+    <div class="pad numpad" data-pad="num"></div>
   </section>
+
+  <dialog id="param-dialog">
+    <form method="dialog">
+      <h3 id="param-title"></h3>
+      <div id="param-fields"></div>
+      <div class="dlg-buttons">
+        <button value="cancel" formnovalidate>Abbrechen</button>
+        <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="help">
     <h2>Kurzhilfe</h2>
-    <p>Eingabe tippen und <b>EXE</b> drücken. Ein Tipp auf eine frühere Zeile holt sie zurück in die Eingabe.</p>
+    <p>Eingabe tippen und <b>EXE</b> drücken. Ein Tipp auf eine frühere Eingabe öffnet sie zum Bearbeiten; mit EXE wird die Zeile neu berechnet.
+      Ein Tipp auf ein Ergebnis fügt es in die Eingabe ein.</p>
+    <p><b>Aktion</b> fügt einen Befehl als Vorlage ein. <b>Interaktiv</b> wendet den Befehl auf die Eingabe (oder die Markierung) an und fragt die fehlenden Angaben ab.
+      Ist die Eingabe leer, wird das letzte Ergebnis verwendet. <b>⇔</b> wandelt das letzte Ergebnis zwischen exakt und dezimal um.</p>
     <ul>
       <li><code>solve(x^2-4=0, x)</code> – Gleichung lösen</li>
       <li><code>factor(x^2-5x+6)</code>, <code>expand((x+1)^3)</code>, <code>simplify(…)</code></li>
       <li><code>diff(sin(x)*x, x)</code> – ableiten</li>
       <li><code>integrate(x^2, x, 0, 1)</code> – (bestimmtes) Integral</li>
-      <li><code>limit(1/x, x, inf)</code> – Grenzwert</li>
       <li><code>f(x):=x^3-3x</code> – Funktion definieren, danach <code>f(2)</code></li>
       <li><code>a:=5</code> – Variable speichern, <code>purge(a)</code> löscht sie</li>
-      <li><code>ans()</code> – letztes Ergebnis</li>
       <li><code>x=2</code> ist eine Gleichung, gespeichert wird nur mit <code>:=</code></li>
+      <li><code>ans()</code> – letztes Ergebnis</li>
     </ul>
-    <p class="small">Rechenkern: Giac/Xcas von Bernard Parisse (GPL-3). Dieses Programm ist freie Software unter der GPL-3.
-      Alle Rechnungen laufen nur auf diesem Gerät.</p>
+    <p class="small">Rechenkern: Giac/Xcas von Bernard Parisse (GPL-3). Dieses Programm ist freie Software unter der GPL-3
+      und steht in keiner Verbindung zu einem Taschenrechnerhersteller. Alle Rechnungen laufen nur auf diesem Gerät.</p>
     <form method="dialog"><button>Schließen</button></form>
   </dialog>
 
