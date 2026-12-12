@@ -1,11 +1,12 @@
 import { asciiMath } from './util.js';
+import { isCancelled, isBlocked } from './cas.js';
 // Grafik-Modul: Funktionsgraphen, Scharen mit Schiebereglern, Wertetabelle, Analyse. GPL-3.0-or-later.
 
 const COLORS = ['#1f5fbf', '#c0392b', '#2f7d4f', '#8e44ad', '#d35400', '#16808a'];
 const CONST_NAMES = new Set(['x', 'e', 'pi', 'i', 'inf']);
 const STORE = 'schulcas-graph-v1';
 
-let ce; // caseval
+let ce; // cas() aus cas.js: rechnet im Hintergrund, liefert ein Promise
 const st = {
   funcs: [{ expr: 'x^2', on: true }, { expr: '', on: true }, { expr: '', on: true }],
   params: {}, // name -> {val,min,max,step}
@@ -15,6 +16,21 @@ const st = {
 };
 let marks = []; // Analysepunkte [{x,y,label}]
 let trace = null;
+const stopped = new Set(); // Funktionen, deren Rechnung abgebrochen wurde: nicht erneut zeichnen, bis sie geändert werden
+
+// Rechnet für die Funktion expr; wurde genau dieser Befehl abgebrochen, wird die Funktion ausgesetzt.
+async function ceFor(expr, cmd) {
+  const r = await ce(cmd);
+  if (isCancelled(r) && isBlocked(cmd)) { stopped.add(expr); markStopped(); }
+  return r;
+}
+function markStopped() {
+  document.querySelectorAll('#g-funcs .g-func').forEach((row, i) => {
+    const off = stopped.has(st.funcs[i]?.expr);
+    row.classList.toggle('g-stopped', off);
+    row.title = off ? 'Rechnung abgebrochen – Funktion ändern, um sie wieder zu zeichnen' : '';
+  });
+}
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -37,19 +53,19 @@ function withParams(expr) {
   return `subst(${expr},[${names}],[${names.map((n) => st.params[n].val)}])`;
 }
 
-function sample(expr, a, b, n) {
+async function sample(expr, a, b, n) {
   const h = (b - a) / n;
-  return parseList(ce(`evalf(seq(${withParams(expr)},x,${a},${b},${h}))`));
+  return parseList(await ceFor(expr, `evalf(seq(${withParams(expr)},x,${a},${b},${h}))`));
 }
 
 function activeFuncs() {
-  return st.funcs.map((f, i) => ({ ...f, i, color: COLORS[i % COLORS.length] })).filter((f) => f.on && f.expr.trim());
+  return st.funcs.map((f, i) => ({ ...f, i, color: COLORS[i % COLORS.length] })).filter((f) => f.on && f.expr.trim() && !stopped.has(f.expr));
 }
 
-function detectParams() {
+async function detectParams() {
   const found = new Set();
   for (const f of activeFuncs()) {
-    const r = ce(`lname(${f.expr})`);
+    const r = await ceFor(f.expr, `lname(${f.expr})`);
     for (const n of (/\[(.*)\]/.exec(r)?.[1] || '').split(',')) {
       const name = n.trim();
       if (name && !CONST_NAMES.has(name) && /^[A-Za-z]\w*$/.test(name)) found.add(name);
@@ -69,14 +85,25 @@ function niceStep(range, px) {
 }
 const fmt = (v) => (Math.abs(v) < 1e-10 ? '0' : +v.toPrecision(6) + '');
 
-function draw() {
+// Zeichnen wartet auf den Rechenkern; Aufrufe während einer laufenden Runde werden zu einer weiteren zusammengefasst.
+let drawing = false, drawAgain = false;
+async function draw() {
+  if (drawing) { drawAgain = true; return; }
+  drawing = true;
+  try { do { drawAgain = false; await drawOnce(); } while (drawAgain); } finally { drawing = false; }
+}
+
+async function drawOnce() {
   if (!canvas || !ce) return;
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth, H = canvas.clientHeight;
   if (!W || !H) return;
+  const { xmin, xmax, ymin, ymax } = st.view;
+  const n = Math.min(800, Math.round(W / 1.5));
+  const fs = activeFuncs();
+  const curves = await Promise.all(fs.map((f) => sample(f.expr, xmin, xmax, n)));
   canvas.width = W * dpr; canvas.height = H * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const { xmin, xmax, ymin, ymax } = st.view;
   const X = (x) => ((x - xmin) / (xmax - xmin)) * W;
   const Y = (y) => H - ((y - ymin) / (ymax - ymin)) * H;
 
@@ -96,9 +123,8 @@ function draw() {
   for (let y = Math.ceil(ymin / sy) * sy; y <= ymax; y += sy) if (Math.abs(y) > sy / 2 && Y(y) > 8 && Y(y) < H - 8) ctx.fillText(fmt(y), Math.max(ay - 4, 30), Y(y));
 
   // Graphen
-  const n = Math.min(800, Math.round(W / 1.5));
-  for (const f of activeFuncs()) {
-    const ys = sample(f.expr, xmin, xmax, n);
+  fs.forEach((f, fi) => {
+    const ys = curves[fi];
     ctx.strokeStyle = f.color; ctx.lineWidth = 2.2; ctx.beginPath();
     let pen = false, prev = null;
     ys.forEach((y, k) => {
@@ -109,7 +135,7 @@ function draw() {
       if (ok) { if (pen) ctx.lineTo(px, py); else ctx.moveTo(px, py); pen = true; prev = py; } else prev = null;
     });
     ctx.stroke();
-  }
+  });
   // Markierte Punkte
   for (const m of [...marks, ...(trace ? [trace] : [])]) {
     ctx.fillStyle = m.color || '#111';
@@ -176,13 +202,13 @@ function setupPointer() {
 }
 
 // Antippen: nächstgelegenen Graphpunkt anzeigen (Trace)
-function tapAt(e) {
+async function tapAt(e) {
   const r = canvas.getBoundingClientRect(), v = st.view;
   const x = v.xmin + ((e.clientX - r.left) / r.width) * (v.xmax - v.xmin);
   const yTap = v.ymax - ((e.clientY - r.top) / r.height) * (v.ymax - v.ymin);
   let best = null;
   for (const f of activeFuncs()) {
-    const y = parseFloat(ce(`evalf(subst(${withParams(f.expr)},x=${x}))`));
+    const y = parseFloat(await ce(`evalf(subst(${withParams(f.expr)},x=${x}))`));
     if (Number.isFinite(y) && (!best || Math.abs(y - yTap) < Math.abs(best.y - yTap))) best = { x, y, color: f.color };
   }
   trace = best && Math.abs(best.y - yTap) < (v.ymax - v.ymin) * 0.15 ? best : null;
@@ -190,37 +216,39 @@ function tapAt(e) {
 }
 
 // ---------- Analyse (wie G-Lösung) ----------
-function roots(expr) {
+async function roots(expr) {
   const { xmin, xmax } = st.view;
-  return parseList(ce(`fsolve(${expr}=0,x=${xmin}..${xmax})`)).filter(Number.isFinite);
+  return parseList(await ce(`fsolve(${expr}=0,x=${xmin}..${xmax})`)).filter(Number.isFinite);
 }
-const valAt = (expr, x) => parseFloat(ce(`evalf(subst(${expr},x=${x}))`));
+const valAt = async (expr, x) => parseFloat(await ce(`evalf(subst(${expr},x=${x}))`));
 
-function analyse(kind, fi, gi) {
+async function analyse(kind, fi, gi) {
   const fs = activeFuncs();
   const f = fs.find((q) => q.i === fi);
   if (!f) return 'Bitte eine eingeschaltete Funktion wählen.';
   const F = withParams(f.expr);
   let pts = [];
-  if (kind === 'zero') pts = roots(F).map((x) => ({ x, y: 0 }));
+  if (kind === 'zero') pts = (await roots(F)).map((x) => ({ x, y: 0 }));
   if (kind === 'ext') {
-    pts = roots(`diff(${F},x)`).map((x) => {
-      const d2 = valAt(`diff(${F},x,2)`, x);
-      return { x, y: valAt(F, x), label: d2 > 1e-9 ? 'Tiefpunkt' : d2 < -1e-9 ? 'Hochpunkt' : null };
-    }).filter((p) => p.label);
+    for (const x of await roots(`diff(${F},x)`)) {
+      const d2 = await valAt(`diff(${F},x,2)`, x);
+      const label = d2 > 1e-9 ? 'Tiefpunkt' : d2 < -1e-9 ? 'Hochpunkt' : null;
+      if (label) pts.push({ x, y: await valAt(F, x), label });
+    }
   }
   if (kind === 'wp') {
-    pts = roots(`diff(${F},x,2)`).filter((x) => Math.abs(valAt(`diff(${F},x,3)`, x)) > 1e-9)
-      .map((x) => ({ x, y: valAt(F, x), label: 'Wendepunkt' }));
+    for (const x of await roots(`diff(${F},x,2)`)) {
+      if (Math.abs(await valAt(`diff(${F},x,3)`, x)) > 1e-9) pts.push({ x, y: await valAt(F, x), label: 'Wendepunkt' });
+    }
   }
   if (kind === 'cut') {
     const g = fs.find((q) => q.i === gi);
     if (!g || g === f) return 'Bitte zwei verschiedene Funktionen wählen.';
-    pts = roots(`${F}-(${withParams(g.expr)})`).map((x) => ({ x, y: valAt(F, x), label: 'Schnittpunkt' }));
+    for (const x of await roots(`${F}-(${withParams(g.expr)})`)) pts.push({ x, y: await valAt(F, x), label: 'Schnittpunkt' });
   }
   if (kind === 'int') {
     const a = prompt2.a, b = prompt2.b;
-    const v = ce(`evalf(integrate(${F},x,${a},${b}))`);
+    const v = await ce(`evalf(integrate(${F},x,${a},${b}))`);
     return `∫ von ${a} bis ${b} = ${v}`;
   }
   marks = pts.map((p) => ({ ...p, color: f.color }));
@@ -231,13 +259,13 @@ function analyse(kind, fi, gi) {
 const prompt2 = { a: 0, b: 1 };
 
 // ---------- Wertetabelle ----------
-function renderTable() {
+async function renderTable() {
   const box = $('#g-table');
   const fs = activeFuncs();
   const { start, end, step } = st.table;
   const head = el('tr', {}, el('th', { textContent: 'x' }), ...fs.map((f) => el('th', { textContent: `y${f.i + 1}`, style: `color:${f.color}` })));
   const n = Math.min(200, Math.floor((end - start) / step + 1e-9));
-  const cols = fs.map((f) => (n >= 0 ? sample(f.expr, start, start + n * step, Math.max(n, 1)) : []));
+  const cols = await Promise.all(fs.map((f) => (n >= 0 ? sample(f.expr, start, start + n * step, Math.max(n, 1)) : [])));
   const rows = [];
   for (let k = 0; k <= n; k++) {
     const x = start + k * step;
@@ -248,8 +276,9 @@ function renderTable() {
 }
 
 // ---------- Oberfläche ----------
-function refresh() {
-  detectParams();
+async function refresh() {
+  markStopped();
+  await detectParams();
   renderParams();
   marks = []; trace = null;
   if (st.show === 'table') renderTable(); else draw();
@@ -270,7 +299,7 @@ function renderFuncs() {
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.dispatchEvent(new Event('exe')); } });
     const del = el('button', { textContent: '✕', title: 'Zeile löschen', className: 'g-del' });
     del.onclick = () => { st.funcs.splice(i, 1); if (!st.funcs.length) st.funcs.push({ expr: '', on: true }); renderFuncs(); refresh(); };
-    return el('div', { className: 'g-func' }, cb, el('span', { className: 'g-name', textContent: `y${i + 1}=`, style: `color:${COLORS[i % COLORS.length]}` }), inp, del);
+    return el('div', { className: 'g-func' + (stopped.has(f.expr) ? ' g-stopped' : '') }, cb, el('span', { className: 'g-name', textContent: `y${i + 1}=`, style: `color:${COLORS[i % COLORS.length]}` }), inp, del);
   }));
   const add = el('button', { textContent: '+ Funktion', className: 'g-add' });
   add.onclick = () => { st.funcs.push({ expr: '', on: true }); renderFuncs(); };
@@ -341,7 +370,9 @@ export function initGraph(caseval, ask) {
     if (!v) return;
     prompt2.a = v[3]; prompt2.b = v[4];
     st.show = 'graph'; applyShow();
-    $('#g-result').textContent = analyse(kinds[v[0]], +v[1].slice(1) - 1, +v[2].slice(1) - 1);
+    $('#g-result').textContent = 'Rechnet …';
+    $('#g-result').hidden = false;
+    $('#g-result').textContent = await analyse(kinds[v[0]], +v[1].slice(1) - 1, +v[2].slice(1) - 1);
     $('#g-result').hidden = false;
   });
 

@@ -51,6 +51,7 @@ In der Statusleiste lassen sich Standard/Dezimal, Reell/Komplex und Rad/Grad ums
 | `geo.js` | 3D-Geometrie |
 | `stat.js` | Stochastik-Modul |
 | `graph.js` | Grafik-Modul (Graphen, Schieberegler, Wertetabelle, Analyse) |
+| `cas.js`, `cas-worker.js` | Rechenkern läuft in einem Hintergrund-Thread (Web Worker); lange Rechnungen lassen sich abbrechen |
 | `giac/giac.js`, `giac/giac.wasm` | Rechenkern Giac/Xcas als WebAssembly (ca. 14 MB) |
 | `katex/` | Formeldarstellung (KaTeX, MIT-Lizenz) |
 | `sw.js` | Service Worker für den Offline-Betrieb |

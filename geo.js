@@ -19,7 +19,27 @@ const f4 = (v) => { const r = +v.toFixed(4); return (Object.is(r, -0) ? 0 : r) +
 const P = (a) => `(${a.map(f4).join(' | ')})`;
 const deg = (rad) => f4((rad * 180) / Math.PI) + '°';
 
-let ce;
+let ce; // cas() aus cas.js (Promise)
+// Der Rechenkern antwortet asynchron. build() bleibt synchron: fehlende Werte werden gesammelt,
+// im Hintergrund berechnet und danach wird neu ausgewertet.
+const cache = new Map(), missing = new Set();
+let fetching = false;
+function ceSync(cmd) {
+  if (cache.has(cmd)) return cache.get(cmd);
+  missing.add(cmd);
+  throw new Error('wird berechnet …');
+}
+async function fetchMissing() {
+  if (fetching || !missing.size) return;
+  fetching = true;
+  const cmds = [...missing];
+  missing.clear();
+  const res = await Promise.all(cmds.map((c) => ce(c)));
+  if (cache.size > 2000) cache.clear();
+  cmds.forEach((c, i) => { if (!/Abgebrochen/.test(res[i])) cache.set(c, res[i]); });
+  fetching = false;
+  changed(false);
+}
 const st = {
   objs: [
     { type: 'Punkt', name: 'A', a: '2,1,3' },
@@ -37,7 +57,7 @@ function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s
 const evalNum = (t) => {
   t = asciiMath(t).trim().replace(',', '.');
   if (/^-?\d+(\.\d+)?$/.test(t)) return +t;
-  const r = parseFloat(ce(`evalf(${t})`));
+  const r = parseFloat(ceSync(`evalf(${t})`));
   if (!Number.isFinite(r)) throw new Error(`„${t}“ ist keine Zahl`);
   return r;
 };
@@ -55,7 +75,7 @@ function vec(text, env) {
 }
 function planeFromEq(eq) {
   const [L, R = '0'] = asciiMath(eq).replace(/x_?1/g, 'x').replace(/x_?2/g, 'y').replace(/x_?3/g, 'z').split('=');
-  const f = (x, y, z) => parseFloat(ce(`evalf(subst((${L})-(${R}),[x,y,z],[${x},${y},${z}]))`));
+  const f = (x, y, z) => parseFloat(ceSync(`evalf(subst((${L})-(${R}),[x,y,z],[${x},${y},${z}]))`));
   const d0 = f(0, 0, 0);
   const n = [f(1, 0, 0) - d0, f(0, 1, 0) - d0, f(0, 0, 1) - d0];
   if (n.some((v) => !Number.isFinite(v)) || isZero(n)) throw new Error('Koordinatengleichung nicht lesbar');
@@ -99,6 +119,7 @@ function build() {
       }
     } catch (e) { errors[o.name] = e.message; }
   }
+  if (missing.size) setTimeout(fetchMissing);
   return { env, errors };
 }
 

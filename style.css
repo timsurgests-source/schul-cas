@@ -265,3 +265,11 @@ body[data-view="task"] [data-menu="action"], body[data-view="task"] [data-menu="
   .keyboard.num .left .pad { display: none; }
 }
 .kbd.kb-target:not(#input):not(#t-input) { outline: 2px solid #2f7d4f; outline-offset: 1px; }
+
+/* Hinweis bei langen Rechnungen (Rechenkern im Hintergrund) */
+.busy { position: fixed; left: 50%; top: 6.5rem; white-space: nowrap; transform: translateX(-50%); z-index: 50;
+  background: #333; color: #fff; padding: .5rem .8rem; border-radius: 8px; display: flex; gap: .7rem; align-items: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.busy[hidden] { display: none; }
+.busy button { background: #c0392b; color: #fff; border: 0; border-radius: 6px; padding: .35rem .7rem; font: inherit; }
+.g-func.g-stopped input[type=text] { border-color: #c0392b; background: #fdecea; }

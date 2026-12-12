@@ -48,35 +48,35 @@ const isList = (s) => /^\s*[{[]/.test(s) || splitTop(s.replace(/^\s*[{[]|[}\]]\s
 const listItems = (s) => splitTop(s.replace(/^\s*[{[]|[}\]]\s*$/g, ''), true).map(stripLabel);
 const num = (s) => { const v = parseFloat(s); return /^-?[\d.]+(e[-+]?\d+)?$/i.test(String(s).trim()) ? v : NaN; };
 
-function sameValue(a, b, tol) {
+async function sameValue(a, b, tol) {
   if (!a || !b) return false;
   // Ohne Toleranz zählt eine korrekt gerundete Dezimalzahl (z. B. 0.333 für 1/3)
   const dm = /^\s*-?\d+\.(\d+)\s*$/.exec(a);
   if (!tol && dm) tol = 0.5 * 10 ** -dm[1].length + 1e-12;
   try {
-    if (ce(`simplify((${a})-(${b}))`) === '0') return true;
-    const d = num(ce(`evalf((${a})-(${b}))`));
-    if (Number.isFinite(d)) return Math.abs(d) <= (tol || 1e-9) * (tol ? 1 : 1 + Math.abs(num(ce(`evalf(${b})`)) || 0));
+    if (await ce(`simplify((${a})-(${b}))`) === '0') return true;
+    const d = num(await ce(`evalf((${a})-(${b}))`));
+    if (Number.isFinite(d)) return Math.abs(d) <= (tol || 1e-9) * (tol ? 1 : 1 + Math.abs(num(await ce(`evalf(${b})`)) || 0));
     // mit Variablen: an Probestellen vergleichen
-    const vars = (/\[(.*)\]/.exec(ce(`lname((${a})-(${b}))`))?.[1] || '').split(',').map((t) => t.trim()).filter(Boolean);
+    const vars = (/\[(.*)\]/.exec(await ce(`lname((${a})-(${b}))`))?.[1] || '').split(',').map((t) => t.trim()).filter(Boolean);
     if (!vars.length) return false;
     for (const pt of [[0.731], [1.37], [-2.113]]) {
       const vals = vars.map((_, i) => pt[0] + 0.41 * i);
-      const dd = num(ce(`evalf(subst((${a})-(${b}),[${vars}],[${vals}]))`));
-      const ref = num(ce(`evalf(subst(${b},[${vars}],[${vals}]))`));
+      const dd = num(await ce(`evalf(subst((${a})-(${b}),[${vars}],[${vals}]))`));
+      const ref = num(await ce(`evalf(subst(${b},[${vars}],[${vals}]))`));
       if (!Number.isFinite(dd) || Math.abs(dd) > 1e-8 * (1 + Math.abs(ref || 0))) return false;
     }
     return true;
   } catch { return false; }
 }
-function sameEquation(a, b) { // gleiche Gleichung bis auf Vielfache
+async function sameEquation(a, b) { // gleiche Gleichung bis auf Vielfache
   const [l1, r1] = a.split(/=(?!=)/), [l2, r2] = b.split(/=(?!=)/);
   try {
-    const q = ce(`simplify(((${l1})-(${r1}))/((${l2})-(${r2})))`);
-    return q !== '0' && !/[a-z]/i.test(ce(`lname(${q})`).replace(/[[\]]/g, '')) && !/undef|inf/.test(q);
+    const q = await ce(`simplify(((${l1})-(${r1}))/((${l2})-(${r2})))`);
+    return q !== '0' && !/[a-z]/i.test((await ce(`lname(${q})`)).replace(/[[\]]/g, '')) && !/undef|inf/.test(q);
   } catch { return false; }
 }
-export function check(expected, answer, tol) {
+export async function check(expected, answer, tol) {
   if (!answer?.trim()) return false;
   expected = asciiMath(expected); answer = asciiMath(answer);
   tol = parseFloat(String(tol || '').replace(',', '.')) || 0;
@@ -84,13 +84,19 @@ export function check(expected, answer, tol) {
     const want = listItems(expected), got = listItems(answer);
     if (want.length !== got.length) return false;
     const used = new Set();
-    return want.every((w) => { const i = got.findIndex((g, k) => !used.has(k) && sameValue(g, w, tol)); if (i < 0) return false; used.add(i); return true; });
+    for (const w of want) {
+      let hit = -1;
+      for (let k = 0; k < got.length && hit < 0; k++) if (!used.has(k) && await sameValue(got[k], w, tol)) hit = k;
+      if (hit < 0) return false;
+      used.add(hit);
+    }
+    return true;
   }
   const dec = (s) => s.replace(/(\d),(\d)/g, '$1.$2');
   let e = dec(expected), g = dec(answer);
   const eqE = /[^<>!:]=(?!=)/.test(e) && stripLabel(e).includes('=');
   if (!eqE) { e = stripLabel(e); g = stripLabel(g); }
-  if (eqE) return g.includes('=') && sameEquation(stripLabel(e), stripLabel(g));
+  if (eqE) return g.includes('=') && await sameEquation(stripLabel(e), stripLabel(g));
   return sameValue(g, e, tol);
 }
 
@@ -126,10 +132,13 @@ function renderPanel() {
   const answer = el('input', { className: 'kbd', value: a?.v ?? '', placeholder: 'Ergebnis eingeben', spellcheck: false, autocomplete: 'off' });
   answer.inputMode = document.body.dataset.kbd === 'sys' ? 'text' : 'none';
   answer.disabled = work.done;
-  const submit = () => {
+  let checking = false;
+  const submit = async () => {
     const v = answer.value.trim();
-    if (!v) return;
-    const ok = check(s.a, v, s.tol);
+    if (!v || checking) return;
+    checking = true;
+    const ok = await check(s.a, v, s.tol);
+    checking = false;
     work.ans[work.cur] = { v, ok, n: (a?.n || 0) + 1 };
     log('a', { v: cut(v, 200), ok });
     if (task.fb !== 'now' && work.cur < task.steps.length - 1) work.cur++;
@@ -243,7 +252,7 @@ function renderEditor() {
     const tryIt = el('button', { textContent: 'Antwort testen', className: 'ta-try' });
     tryIt.onclick = async () => {
       const v = await ask(`Schritt ${i + 1} testen`, [['Schülerantwort', '']], `Erwartet: ${s.a}`);
-      if (v) test.textContent = check(s.a, v[0], s.tol) ? `„${v[0]}“ ✓ wird als richtig erkannt` : `„${v[0]}“ ✗ wird als falsch gewertet`;
+      if (v) test.textContent = (await check(s.a, v[0], s.tol)) ? `„${v[0]}“ ✓ wird als richtig erkannt` : `„${v[0]}“ ✗ wird als falsch gewertet`;
     };
     return el('div', { className: 'd-obj' },
       el('div', { className: 'd-head' }, el('b', { textContent: `Schritt ${i + 1}` }), del),
@@ -372,7 +381,7 @@ async function readSubmission(text) {
 }
 
 const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-function texOf(r) { try { const t = ce(`latex(quote(${r}))`); return /Error|undef/.test(t) ? null : t.replace(/^"|"$/g, ''); } catch { return null; } }
+async function texOf(r) { const t = await ce(`latex(quote(${r}))`); return /Error|undef/.test(t) ? null : t.replace(/^"|"$/g, ''); }
 
 function renderReplay(sub) {
   const box = $('#ta-main');
@@ -387,8 +396,8 @@ function renderReplay(sub) {
     let body;
     if (e.k === 'in') {
       const out = el('div', { className: 'rp-out' });
-      const tex = e.r && !e.err ? texOf(e.r) : null;
-      if (tex && window.katex) { try { katex.render(tex, out); } catch { out.textContent = e.r; } } else out.textContent = e.r ?? '';
+      out.textContent = e.r ?? '';
+      if (e.r && !e.err && window.katex) texOf(e.r).then((tex) => { if (tex) try { katex.render(tex, out); } catch { /* Text bleibt */ } });
       body = [el('code', { textContent: e.v }), out];
     } else if (e.k === 'a') body = [el('b', { textContent: `Antwort: ${e.v} ` }), el('span', { className: e.ok ? 'ok' : 'no', textContent: e.ok ? '✓' : '✗' })];
     else if (e.k === 'h') body = [el('span', { textContent: `💡 Tipp ${e.v} angesehen` })];

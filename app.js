@@ -1,5 +1,5 @@
 // Schul-CAS – freier CAS-Rechner im Browser. GPL-3.0-or-later.
-import Giac from './giac/giac.js';
+import { startCas, cas, casMany, setModes, remember, cancel, on as onCas, isCancelled } from './cas.js';
 import { asciiMath } from './util.js';
 import { initGraph, redrawGraph } from './graph.js';
 import { initStat, redrawStat } from './stat.js';
@@ -11,41 +11,41 @@ const $ = (s) => document.querySelector(s);
 const historyEl = $('#history');
 const input = $('#input');
 
-let caseval = null;
+let ready = false;
 const modes = { decimal: false, complex: false, degree: false };
 let editing = null; // Verlaufszeile, die gerade bearbeitet wird
 let field = null; // Eingabefeld, in das die Bildschirmtastatur schreibt
 let lastAns = null; // letztes Ergebnis (Giacs eigenes ans() zählt auch interne Hilfsaufrufe mit)
 
 // ---------- Rechenkern ----------
-function onGiacReady() {
-  caseval = Giac.cwrap('caseval', 'string', ['string']);
+// Giac läuft in einem Hintergrund-Thread (cas.js / cas-worker.js), damit die Oberfläche nie einfriert.
+startCas().then(() => {
+  ready = true;
   applyModes();
   $('#loading').hidden = true;
   input.disabled = false;
   input.focus();
-  initGraph(caseval, askFields);
+  initGraph(cas, askFields);
   initStat();
-  initGeo(caseval);
+  initGeo(cas);
   initTable(askFields);
-  initTask(caseval, askFields);
-}
-if (Giac.calledRun) onGiacReady();
-else Giac.onRuntimeInitialized = onGiacReady;
+  initTask(cas, askFields);
+}).catch((e) => { $('#loading').textContent = 'Der Rechenkern konnte nicht gestartet werden: ' + (e.message || e); });
+
+// Hinweis mit Abbrechen-Knopf, wenn eine Rechnung länger dauert
+onCas('busy', (on) => { $('#busy').hidden = !on; });
+onCas('restarted', () => redrawGraph());
+$('#busy-cancel').addEventListener('click', () => { $('#busy').hidden = true; cancel(); });
 
 function applyModes() {
-  if (!caseval) return;
-  caseval(`angle_radian:=${modes.degree ? 0 : 1}`);
-  caseval(`complex_mode:=${modes.complex ? 1 : 0}`);
+  return setModes([`angle_radian:=${modes.degree ? 0 : 1}`, `complex_mode:=${modes.complex ? 1 : 0}`]);
 }
 
 const isError = (s) => /^(Error|Erreur|Syntax)/i.test(s) || s.includes('Error:');
 
-function toTex(res) {
-  try {
-    const t = caseval(`latex(quote(${res}))`);
-    return isError(t) ? null : t.replace(/^"|"$/g, '');
-  } catch { return null; }
+async function toTex(res) {
+  const t = await cas(`latex(quote(${res}))`);
+  return isError(t) ? null : t.replace(/^"|"$/g, '');
 }
 
 // Häufige Tippfehler abfangen, bevor Giac sie still in "undef" oder "seq[]" verwandelt
@@ -66,24 +66,22 @@ function syntaxProblem(expr) {
 }
 const hasI = (s) => /(^|[^A-Za-z_\d])i(?![A-Za-z_\d(])/.test(s);
 
-function evaluate(expr, decimal = modes.decimal) {
+async function evaluate(expr, decimal = modes.decimal) {
   expr = asciiMath(expr);
   const bad = syntaxProblem(expr);
   if (bad) return { text: bad, error: true };
   // Giac würde "x=2" auf oberster Ebene als Zuweisung lesen; wie im ClassPad soll es eine Gleichung bleiben.
   if (/^\s*[A-Za-z_]\w*\s*=(?!=)/.test(expr)) expr = `[${expr}][0]`;
   if (lastAns !== null) expr = expr.replace(/\bans\(\)/g, `(${lastAns})`);
-  let res;
-  try {
-    res = caseval(decimal ? `evalf(${expr})` : expr);
-  } catch (e) {
-    return { text: 'Fehler: ' + e, error: true };
-  }
+  const cmd = decimal ? `evalf(${expr})` : expr;
+  const res = await cas(cmd);
+  if (isCancelled(res)) return { text: 'Abgebrochen', error: true };
   if (isError(res)) return { text: res, error: true };
   if (res === 'seq[]' && !/seq|^\s*$/.test(expr)) return { text: 'Syntaxfehler: Eingabe bitte prüfen', error: true };
   if (!modes.complex && hasI(res) && !hasI(expr)) return { text: 'Nicht-reelles Ergebnis. Für komplexe Zahlen unten von „Reell“ auf „Cplx“ umschalten.', error: true };
   lastAns = res;
-  return { text: res, tex: toTex(res) };
+  if (/:=|\bassume\s*\(|\bpurge\s*\(|^\s*restart\s*$/.test(expr)) remember(expr); // nach Abbruch wiederherstellen
+  return { text: res, tex: await toTex(res) };
 }
 
 // ---------- Verlauf ----------
@@ -134,25 +132,33 @@ function stopEdit() {
   $('#edit-flag').hidden = true;
 }
 
+// Eingaben werden der Reihe nach gerechnet (EXE während einer laufenden Rechnung reiht sich ein)
+let queue = Promise.resolve();
 function run() {
   const expr = input.value.trim();
-  if (!expr || !caseval) return;
-  const result = evaluate(expr);
-  if (editing) { setEntry(editing, expr, result); stopEdit(); }
+  if (!expr || !ready) return;
+  const row = editing;
+  input.value = '';
+  queue = queue.then(() => runOne(expr, row));
+  return queue;
+}
+async function runOne(expr, row) {
+  let result;
+  try { result = await evaluate(expr); } catch (e) { result = { text: 'Fehler: ' + e, error: true }; }
+  if (row && editing === row) { setEntry(row, expr, result); stopEdit(); }
+  else if (row) setEntry(row, expr, result);
   else addEntry(expr, result);
   document.dispatchEvent(new CustomEvent('cas:run', { detail: { expr, result: result.text, error: !!result.error } }));
-  input.value = '';
   input.focus();
 }
-
 // ⇔: letztes Ergebnis zwischen exakt und dezimal umschalten
-function convertLast() {
+async function convertLast() {
   const row = historyEl.lastElementChild;
-  if (!row || row._result.error || !caseval) return;
+  if (!row || row._result.error || !ready) return;
   if (!row._alt) {
     // Eingabe im jeweils anderen Modus neu rechnen (exact() einer Dezimalzahl liefert sonst krumme Brüche)
     const keep = lastAns;
-    const alt = evaluate(row._expr, !row._dec);
+    const alt = await evaluate(row._expr, !row._dec);
     lastAns = keep;
     row._alt = alt.error ? row._result : alt;
     row._showAlt = false;
@@ -393,7 +399,7 @@ const EDIT = [
   ['Letzte Zeile entfernen', () => { historyEl.lastElementChild?.remove(); stopEdit(); }],
   ['Alles löschen (neu beginnen)', () => {
     historyEl.innerHTML = ''; stopEdit(); lastAns = null;
-    if (caseval) { caseval('restart'); applyModes(); }
+    if (ready) { cas('restart'); remember('restart'); applyModes(); }
   }],
   ['Variablen anzeigen', () => { input.value = 'VARS'; run(); }],
 ];
@@ -423,7 +429,7 @@ document.querySelectorAll('.toolbar [data-tool]').forEach((b) => {
   b.onclick = () => interactive(findCmd(b.dataset.tool));
 });
 $('#tb-convert').addEventListener('pointerdown', (e) => e.preventDefault());
-$('#tb-convert').onclick = convertLast;
+$('#tb-convert').onclick = () => { queue = queue.then(convertLast); };
 
 // ---------- Tastatur ----------
 // [Beschriftung, Einfügetext oder Aktion, CSS-Klasse]
