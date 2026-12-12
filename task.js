@@ -1,5 +1,6 @@
 // Aufgaben: Lehrkraft erstellt, Schüler bearbeiten geführt, Abgabe-Code zum Nachvollziehen. Ohne Server. GPL-3.0-or-later.
 import qrcode from './lib/qrcode.mjs';
+import { asciiMath } from './util.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -77,6 +78,7 @@ function sameEquation(a, b) { // gleiche Gleichung bis auf Vielfache
 }
 export function check(expected, answer, tol) {
   if (!answer?.trim()) return false;
+  expected = asciiMath(expected); answer = asciiMath(answer);
   tol = parseFloat(String(tol || '').replace(',', '.')) || 0;
   if (isList(expected)) {
     const want = listItems(expected), got = listItems(answer);
@@ -160,7 +162,6 @@ function renderPanel() {
       fb, ...tips,
       work.done ? btn('Abgabe-Code erneut anzeigen', () => showSubmission()) : btn('Abgeben', () => finish(), 'tp-submit'),
     ]));
-  if (!work.done && !collapsed) answer.focus();
 }
 
 async function finish() {

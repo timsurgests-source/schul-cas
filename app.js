@@ -1,5 +1,6 @@
 // Schul-CAS – freier CAS-Rechner im Browser. GPL-3.0-or-later.
 import Giac from './giac/giac.js';
+import { asciiMath } from './util.js';
 import { initGraph, redrawGraph } from './graph.js';
 import { initStat, redrawStat } from './stat.js';
 import { initGeo, redrawGeo } from './geo.js';
@@ -47,7 +48,28 @@ function toTex(res) {
   } catch { return null; }
 }
 
+// Häufige Tippfehler abfangen, bevor Giac sie still in "undef" oder "seq[]" verwandelt
+function syntaxProblem(expr) {
+  const plain = expr.replace(/"[^"]*"/g, '');
+  const open = { '(': ')', '[': ']', '{': '}' }, stack = [];
+  for (const ch of plain) {
+    if (open[ch]) stack.push(open[ch]);
+    else if (')]}'.includes(ch) && stack.pop() !== ch) return 'Klammerfehler: zu viele schließende Klammern';
+  }
+  if (stack.length) return `Klammerfehler: es fehlt ${stack.reverse().join(' ')}`;
+  if (/[-+*/^=,<>]\s*$/.test(plain) && !/:=\s*$/.test(plain)) return 'Eingabe unvollständig: am Ende fehlt etwas';
+  if (/:=\s*$/.test(plain)) return 'Eingabe unvollständig: nach := fehlt etwas';
+  // Leere Stellen in Vorlagen, z. B. product(,k,1,n) – manche lassen Giac sonst endlos rechnen
+  if (/\(\s*,|,\s*,|,\s*[)\]]|\[\s*,/.test(plain)) return 'Vorlage unvollständig: zwischen den Kommas fehlt noch etwas';
+  if (/^\s*[*/^!=<>,]/.test(plain)) return 'Eingabe unvollständig: am Anfang fehlt etwas';
+  return null;
+}
+const hasI = (s) => /(^|[^A-Za-z_\d])i(?![A-Za-z_\d(])/.test(s);
+
 function evaluate(expr, decimal = modes.decimal) {
+  expr = asciiMath(expr);
+  const bad = syntaxProblem(expr);
+  if (bad) return { text: bad, error: true };
   // Giac würde "x=2" auf oberster Ebene als Zuweisung lesen; wie im ClassPad soll es eine Gleichung bleiben.
   if (/^\s*[A-Za-z_]\w*\s*=(?!=)/.test(expr)) expr = `[${expr}][0]`;
   if (lastAns !== null) expr = expr.replace(/\bans\(\)/g, `(${lastAns})`);
@@ -58,6 +80,8 @@ function evaluate(expr, decimal = modes.decimal) {
     return { text: 'Fehler: ' + e, error: true };
   }
   if (isError(res)) return { text: res, error: true };
+  if (res === 'seq[]' && !/seq|^\s*$/.test(expr)) return { text: 'Syntaxfehler: Eingabe bitte prüfen', error: true };
+  if (!modes.complex && hasI(res) && !hasI(expr)) return { text: 'Nicht-reelles Ergebnis. Für komplexe Zahlen unten von „Reell“ auf „Cplx“ umschalten.', error: true };
   lastAns = res;
   return { text: res, tex: toTex(res) };
 }
@@ -90,6 +114,7 @@ function addEntry(expr, result) {
 function setEntry(row, expr, result) {
   row._expr = expr;
   row._result = result;
+  row._dec = modes.decimal;
   row._alt = null; // umgewandelte Darstellung (⇔)
   row.querySelector('.in').textContent = expr;
   renderOut(row._out, result);
@@ -125,9 +150,11 @@ function convertLast() {
   const row = historyEl.lastElementChild;
   if (!row || row._result.error || !caseval) return;
   if (!row._alt) {
-    const t = row._result.text;
-    const alt = caseval(modes.decimal ? `exact(${t})` : `evalf(${t})`);
-    row._alt = isError(alt) ? row._result : { text: alt, tex: toTex(alt) };
+    // Eingabe im jeweils anderen Modus neu rechnen (exact() einer Dezimalzahl liefert sonst krumme Brüche)
+    const keep = lastAns;
+    const alt = evaluate(row._expr, !row._dec);
+    lastAns = keep;
+    row._alt = alt.error ? row._result : alt;
     row._showAlt = false;
   }
   row._showAlt = !row._showAlt;
@@ -143,7 +170,12 @@ function setInput(text) {
 }
 
 // Die Tastatur schreibt in das zuletzt benutzte Feld (Main-Eingabe oder z. B. y1= im Grafik-Modul)
-document.addEventListener('focusin', (e) => { if (e.target.classList?.contains('kbd')) field = e.target; });
+document.addEventListener('focusin', (e) => {
+  if (!e.target.classList?.contains('kbd')) return;
+  field?.classList.remove('kb-target');
+  field = e.target;
+  field.classList.add('kb-target'); // sichtbar machen, wohin die Bildschirmtastatur schreibt
+});
 const tgt = () => (field && document.contains(field) && field.offsetParent !== null ? field : input);
 
 // "|" markiert die Cursorposition nach dem Einfügen

@@ -1,3 +1,4 @@
+import { asciiMath } from './util.js';
 // Grafik-Modul: Funktionsgraphen, Scharen mit Schiebereglern, Wertetabelle, Analyse. GPL-3.0-or-later.
 
 const COLORS = ['#1f5fbf', '#c0392b', '#2f7d4f', '#8e44ad', '#d35400', '#16808a'];
@@ -264,8 +265,8 @@ function renderFuncs() {
     cb.onchange = () => { f.on = cb.checked; refresh(); };
     const inp = el('input', { type: 'text', value: f.expr, className: 'kbd', placeholder: 'z. B. a*x^2+b', spellcheck: false, autocapitalize: 'off', autocomplete: 'off' });
     inp.inputMode = document.body.dataset.kbd === 'sys' ? 'text' : 'none';
-    inp.addEventListener('change', () => { f.expr = inp.value.trim(); refresh(); });
-    inp.addEventListener('exe', () => { f.expr = inp.value.trim(); refresh(); });
+    inp.addEventListener('change', () => { f.expr = asciiMath(inp.value.trim()); refresh(); });
+    inp.addEventListener('exe', () => { f.expr = asciiMath(inp.value.trim()); refresh(); });
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.dispatchEvent(new Event('exe')); } });
     const del = el('button', { textContent: '✕', title: 'Zeile löschen', className: 'g-del' });
     del.onclick = () => { st.funcs.splice(i, 1); if (!st.funcs.length) st.funcs.push({ expr: '', on: true }); renderFuncs(); refresh(); };

@@ -1,3 +1,4 @@
+import { asciiMath } from './util.js';
 // 3D-Geometrie: Punkte, Vektoren, Geraden, Ebenen, Lagebeziehungen, Abstände, Winkel. GPL-3.0-or-later.
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -34,7 +35,7 @@ function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s
 
 // ---------- Eingaben auswerten ----------
 const evalNum = (t) => {
-  t = t.trim().replace(',', '.');
+  t = asciiMath(t).trim().replace(',', '.');
   if (/^-?\d+(\.\d+)?$/.test(t)) return +t;
   const r = parseFloat(ce(`evalf(${t})`));
   if (!Number.isFinite(r)) throw new Error(`„${t}“ ist keine Zahl`);
@@ -53,7 +54,7 @@ function vec(text, env) {
   return parts.map(evalNum);
 }
 function planeFromEq(eq) {
-  const [L, R = '0'] = eq.replace(/x_?1/g, 'x').replace(/x_?2/g, 'y').replace(/x_?3/g, 'z').split('=');
+  const [L, R = '0'] = asciiMath(eq).replace(/x_?1/g, 'x').replace(/x_?2/g, 'y').replace(/x_?3/g, 'z').split('=');
   const f = (x, y, z) => parseFloat(ce(`evalf(subst((${L})-(${R}),[x,y,z],[${x},${y},${z}]))`));
   const d0 = f(0, 0, 0);
   const n = [f(1, 0, 0) - d0, f(0, 1, 0) - d0, f(0, 0, 1) - d0];
