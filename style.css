@@ -273,3 +273,37 @@ body[data-view="task"] [data-menu="action"], body[data-view="task"] [data-menu="
 .busy[hidden] { display: none; }
 .busy button { background: #c0392b; color: #fff; border: 0; border-radius: 6px; padding: .35rem .7rem; font: inherit; }
 .g-func.g-stopped input[type=text] { border-color: #c0392b; background: #fdecea; }
+
+/* ---------- Zweite Optik: Taschenrechner (umschaltbar im Bearbeiten-Menü) ---------- */
+.screen { display: contents; }
+body[data-skin="calc"] {
+  background: linear-gradient(160deg, #3a3f47 0%, #24282e 55%, #1b1e23 100%);
+  padding: calc(env(safe-area-inset-top) + .5rem) calc(env(safe-area-inset-right) + .5rem) calc(env(safe-area-inset-bottom) + .4rem) calc(env(safe-area-inset-left) + .5rem);
+}
+body[data-skin="calc"] .screen {
+  display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;
+  border-radius: 10px; border: 3px solid #111418;
+  box-shadow: 0 0 0 2px #50565f, inset 0 2px 8px rgba(0,0,0,.35);
+  background: #eef2ea;
+}
+body[data-skin="calc"] .menubar { background: #2b3038; border-bottom: 1px solid #111; }
+body[data-skin="calc"] .views { background: rgba(255,255,255,.08); }
+body[data-skin="calc"] .views button.active { background: #e9eee3; color: #1d2228; }
+body[data-skin="calc"] #history, body[data-skin="calc"] .inputbar { background: #eef2ea; }
+body[data-skin="calc"] .toolbar { background: #dde3d8; border-color: #c4ccbe; }
+body[data-skin="calc"] .statusbar { background: #d3dacd; }
+body[data-skin="calc"] #input { border-color: #2b3038; background: #fbfdf8; }
+body[data-skin="calc"] .keyboard { background: transparent; padding: .6rem .1rem .2rem; gap: .7rem; }
+body[data-skin="calc"] .tabs button { background: #4a515b; color: #e8ebef; box-shadow: 0 2px 0 #15181c; }
+body[data-skin="calc"] .tabs button.active { background: #e2b33c; color: #1b1e23; }
+body[data-skin="calc"] .pad { gap: .4rem; }
+body[data-skin="calc"] .pad button {
+  border-radius: 9px; color: #f1f3f5; font-weight: 600;
+  background: linear-gradient(#5b636e, #434a53);
+  box-shadow: 0 3px 0 #15181c, 0 4px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.18);
+}
+body[data-skin="calc"] .pad button.fn { background: linear-gradient(#3f4650, #30363e); }
+body[data-skin="calc"] .numpad button { background: linear-gradient(#f2f3f0, #d6d9d3); color: #1b1e23; }
+body[data-skin="calc"] .numpad button.fn { background: linear-gradient(#c9563f, #a8412d); color: #fff; }
+body[data-skin="calc"] .pad button.exe { background: linear-gradient(#3e9a64, #2c774b); color: #fff; }
+body[data-skin="calc"] .pad button:active { transform: translateY(2px); box-shadow: 0 1px 0 #15181c, inset 0 1px 0 rgba(255,255,255,.1); }

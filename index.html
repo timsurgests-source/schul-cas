@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="screen">
   <header class="menubar">
     <nav class="views">
       <button data-view="main" class="active">Main</button>
@@ -125,6 +126,7 @@
     <button id="mode-complex" class="smode" title="Reelle oder komplexe Rechnung">Reell</button>
     <button id="mode-angle" class="smode" title="Winkelmaß">Rad</button>
   </footer>
+  </div>
 
   <section id="keyboard" class="keyboard">
     <div class="left">
@@ -186,7 +188,7 @@
       Schüler bearbeiten sie im Rechner und geben am Ende einen Abgabe-Code ab (z. B. in Forms). Unter „Abgabe ansehen“ lässt sich der Rechenweg abspielen. Es wird nichts hochgeladen.</p>
     <p class="small">Rechenkern: Giac/Xcas von Bernard Parisse (GPL-3). Dieses Programm ist freie Software unter der GPL-3
       und steht in keiner Verbindung zu einem Taschenrechnerhersteller. Alle Rechnungen laufen nur auf diesem Gerät.</p>
-    <form method="dialog"><button>Schließen</button></form>
+    <form method="dialog"><button type="button" id="btn-skin">Ansicht wechseln: Modern / Taschenrechner</button> <button>Schließen</button></form>
   </dialog>
 
   <script src="katex/katex.min.js"></script>

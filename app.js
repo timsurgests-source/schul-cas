@@ -402,7 +402,17 @@ const EDIT = [
     if (ready) { cas('restart'); remember('restart'); applyModes(); }
   }],
   ['Variablen anzeigen', () => { input.value = 'VARS'; run(); }],
+  ['Ansicht: Modern / Taschenrechner', () => setSkin(document.body.dataset.skin === 'calc' ? '' : 'calc')],
 ];
+
+// Zweite Optik im Stil eines Taschenrechners (nur Aussehen, gleiche Bedienung)
+function setSkin(skin) {
+  document.body.dataset.skin = skin;
+  try { localStorage.setItem('schulcas-skin', skin); } catch { /* egal */ }
+  redrawGraph(); redrawGeo();
+}
+try { document.body.dataset.skin = localStorage.getItem('schulcas-skin') || ''; } catch { /* egal */ }
+$('#btn-skin').addEventListener('click', () => setSkin(document.body.dataset.skin === 'calc' ? '' : 'calc'));
 for (const [label, fn] of EDIT) {
   const b = document.createElement('button');
   b.textContent = label;
